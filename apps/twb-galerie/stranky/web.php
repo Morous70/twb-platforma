@@ -2,6 +2,7 @@
 declare(strict_types=1);
 // Veřejný web: karty Základ a texty (0.8.8: skupiny polí ve vlastních kartách), Reklama (0.8.3: jen kód pro každou pozici, ads.txt), Měření návštěvnosti (kód, kam vložit),
 // GDPR a cookies (souhlas, zásady ochrany osobních údajů), 0.8.12: u každé reklamní pozice štítek „Reklama“ a karta Vlastní CSS. Každá karta má svůj formulář (akce = část). Proměnné: $app, $ui, $post.
+// 0.8.17: v Měření návštěvnosti Matomo (adresa serveru a ID webu), karta Vlastní skripty (za <head>, před </head>, za <body>, před </body>, u každého kdy se smí načíst).
 use MediaGalerie\{Ui, Chyba, Web};
 
 $web = $app->web();
@@ -35,7 +36,7 @@ $doporucenych = $web->pocetDoporucenych();
 $mimoWeb = $doporucenych['celkem'] > $doporucenych['verejne'] ? $web->doporuceneMimoWeb() : [];
 $rozsah = static fn(array $od_do): array => array_combine(range($od_do[0], $od_do[1]), array_map('strval', range($od_do[0], $od_do[1])));
 // po chybě ukázat odeslaný stav zaškrtávátek jen ve formuláři, který se odesílal (ostatní karty zůstanou podle uloženého nastavení)
-$castPole = ['reklama_zapnuto' => 'reklama', 'mereni_zapnuto' => 'mereni', 'cookies_souhlas' => 'gdpr', 'zasady_zapnuto' => 'gdpr', 'vlastni_css_zapnuto' => 'css']
+$castPole = ['reklama_zapnuto' => 'reklama', 'mereni_zapnuto' => 'mereni', 'matomo_bez_cookies' => 'mereni', 'skripty_zapnuto' => 'skripty', 'cookies_souhlas' => 'gdpr', 'zasady_zapnuto' => 'gdpr', 'vlastni_css_zapnuto' => 'css']
     + array_fill_keys(array_map(fn($k) => "reklama_stitek_{$k}", array_keys(Web::POZICE)), 'reklama');
 $zaskrtnuto = static fn(string $nazev, bool $vychozi): bool => ($post && ($_POST['akce'] ?? '') === ($castPole[$nazev] ?? 'zaklad')) ? !empty($_POST[$nazev]) : $vychozi;
 /** Vypínač (zaškrtávátko vzhledu přepínače) s nápovědou pod ním. */
@@ -194,17 +195,55 @@ $adresaZasad = $app->url(Web::ZASADY);
 <?= $formular('mereni') ?>
 <div class="karta">
   <?= $vypinac('mereni_zapnuto', 'Měřit návštěvnost veřejných stránek', (bool)$n['mereni_zapnuto'],
-      'Vložte <strong>měřicí kód</strong> ze svého nástroje – typicky Matomo (v něm <em>Administrace → Webové stránky → Sledovací kód</em>) nebo Google Analytics, ale funguje jakýkoli kód.'
-      . ' Vypíše se přesně tak, jak ho sem napíšete. Měří se jen <strong>veřejné stránky</strong> (hlavní stránka, galerie, O galerii, zásady); do administrace se kód nevkládá.') ?>
+      'Pro <strong>Matomo</strong> stačí vyplnit adresu serveru a ID webu níž. Jiný nástroj (Google Analytics…) vložte celým <strong>měřicím kódem</strong>; jde použít obojí.'
+      . ' Měří se jen <strong>veřejné stránky</strong> (hlavní stránka, galerie, hledání, O galerii, zásady); do přihlášení a administrace se nic nevkládá.') ?>
 </div>
 <div class="karta formular">
-  <h2 style="margin:0">Měřicí kód</h2>
-  <p class="slabe" style="margin:0">Celý úsek včetně <code>&lt;script&gt;</code> (klidně i s <code>&lt;noscript&gt;</code>). Prázdné pole = neměří se nic.</p>
+  <h2 style="margin:0">Matomo</h2>
+  <p class="slabe" style="margin:0">Sledovací kód web sestaví sám a vloží ho před <code>&lt;/head&gt;</code> – stránka tak zůstane na přísném zabezpečení (CSP), povolí jen váš server Matomo.
+    Na stránce výsledků hledání se měří jako <em>vyhledávání na webu</em> (hledaný text a počet výsledků). Údaje najdete v Matomu v <em>Administrace → Webové stránky → Spravovat</em> (sloupec ID).</p>
+  <div class="radek">
+    <?= Ui::pole('Adresa serveru Matomo', 'matomo_url', $n['matomo_url'], ['maxlength' => 300, 'placeholder' => 'https://matomo.example.cz/', 'inputmode' => 'url', 'spellcheck' => 'false'],
+        'Adresa, na které Matomo běží (stačí i bez <code>https://</code>).') ?>
+    <?= Ui::pole('ID webu', 'matomo_id', $n['matomo_id'], ['maxlength' => 9, 'inputmode' => 'numeric', 'placeholder' => '1']) ?>
+  </div>
+  <?= $vypinac('matomo_bez_cookies', 'Měřit bez cookies', (bool)$n['matomo_bez_cookies'],
+      'Matomo neuloží do prohlížeče žádnou cookie (<code>disableCookies</code>); opakované návštěvy rozliší méně přesně. Se zapnutým souhlasem s cookies se i tak načte až po souhlasu s měřením.') ?>
+  <?php if ($m = Web::matomo($n)): ?><p class="karta-poznamka" style="margin:0">Měří se do <strong><?= Ui::h($m['url']) ?></strong>, web č. <strong><?= Ui::h($m['id']) ?></strong>.</p><?php endif; ?>
+</div>
+<div class="karta formular">
+  <h2 style="margin:0">Vlastní měřicí kód</h2>
+  <p class="slabe" style="margin:0">Celý úsek včetně <code>&lt;script&gt;</code> (klidně i s <code>&lt;noscript&gt;</code>) z jiného nástroje. Vypíše se přesně tak, jak ho sem napíšete.
+    Pro Matomo ho nepotřebujete – stačí pole výš. Prázdné pole = žádný kód.</p>
   <textarea name="mereni_kod" class="kod" rows="12" spellcheck="false" maxlength="<?= Web::MAX_KOD ?>" aria-label="Měřicí kód"
     placeholder="<!-- Matomo -->&#10;<script>&#10;  var _paq = window._paq = window._paq || [];&#10;  …&#10;</script>"><?= Ui::h($post && $karta === 'mereni' ? (string)($_POST['mereni_kod'] ?? '') : $n['mereni_kod']) ?></textarea>
   <?= Ui::vyber('Kam kód vložit', 'mereni_umisteni', Web::UMISTENI_MERENI, $n['mereni_umisteni']) ?>
 </div>
 <div class="tlacitka"><button type="submit" class="hlavni">Uložit</button></div>
+</form>
+</div>
+
+<?= $panel('skripty') ?>
+<?= $formular('skripty') ?>
+<?php /* 0.8.17: vlastní kód na čtyřech místech stránky; u každého, po jakém souhlasu s cookies se načte */ ?>
+<div class="karta">
+  <?= $vypinac('skripty_zapnuto', 'Vkládat vlastní skripty do veřejných stránek', (bool)$n['skripty_zapnuto'],
+      'Kód (HTML, <code>&lt;script&gt;</code>, <code>&lt;meta&gt;</code>, <code>&lt;link&gt;</code>…) se vypíše <strong>přesně tak, jak ho sem napíšete</strong> – vkládejte jen kód, kterému věříte.'
+      . ' Platí pro hlavní stránku, galerie, hledání, O galerii i zásady; <strong>přihlášení a administrace zůstávají beze změny</strong>.'
+      . ' Stránka s vlastním skriptem povolí skripty a styly z cizích webů (jako s reklamou). Vypínačem skripty dočasně vypnete, aniž byste je smazali.') ?>
+</div>
+<?php foreach (Web::MISTA_SKRIPTU as $k => [$nazev, $popis]): ?>
+<div class="karta formular">
+  <h2 style="margin:0"><?= Ui::h($nazev) ?></h2>
+  <p class="slabe" style="margin:0"><?= Ui::h($popis) ?></p>
+  <textarea name="skript_<?= $k ?>" class="kod" rows="5" spellcheck="false" maxlength="<?= Web::MAX_KOD ?>" aria-label="Skript – <?= Ui::h($nazev) ?>"
+    placeholder="<script>&#10;  …&#10;</script>"><?= Ui::h($post && $karta === 'skripty' ? (string)($_POST["skript_{$k}"] ?? '') : $n['skripty'][$k]) ?></textarea>
+  <?= Ui::vyber('Kdy se smí načíst', "skript_souhlas_{$k}", Web::SOUHLAS_SKRIPTU, $n['skripty_souhlas'][$k], [],
+      $n['cookies_souhlas'] ? 'Dokud návštěvník souhlas nedá, je kód ve stránce jen jako neživý text.' : 'Souhlas s cookies je vypnutý (karta GDPR a cookies) – kód se načte vždy hned.') ?>
+</div>
+<?php endforeach; ?>
+<div class="tlacitka"><button type="submit" class="hlavni">Uložit</button>
+  <a class="tlacitko" href="<?= Ui::h($app->url()) ?>/">Zobrazit web</a></div>
 </form>
 </div>
 
@@ -216,7 +255,7 @@ $adresaZasad = $app->url(Web::ZASADY);
       'Se zapnutým souhlasem se <strong>měřicí ani reklamní kód vůbec nenačte</strong>, dokud ho návštěvník nepovolí – nečeká v stránce „připravený“, ale jen jako neživý text.'
       . ' Volbu si prohlížeč pamatuje rok a změnit se dá odkazem <em>Nastavení cookies</em> v patičce.') ?>
   <p class="karta-poznamka"><?= $souhlas ? 'Lišta se bude ptát na: <strong>' . Ui::h(implode(', ', $souhlas)) . '</strong>.'
-      : 'Teď není na co se ptát – reklama ani měření nemají vyplněný kód, lišta se nezobrazí.' ?></p>
+      : 'Teď není na co se ptát – reklama, měření ani vlastní skripty nečekají na souhlas, lišta se nezobrazí.' ?></p>
 </div>
 <div class="karta formular">
   <h2 style="margin:0">Zásady ochrany osobních údajů</h2>

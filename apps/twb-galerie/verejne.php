@@ -55,6 +55,7 @@ $obsah = '';
 $kod = 200;
 $q = '';          // 0.8.14: hledaný text (předvyplní pole v záhlaví)
 $noindex = false; // 0.8.14: stránku výsledků vyhledávače neindexují
+$hledaniPocet = null;   // 0.8.17: počet výsledků hledání pro Matomo (vyhledávání na webu)
 $kodNaStrance = false;   // stránka obsahuje reklamní nebo měřicí kód (kvůli CSP)
 $souhlas = Web::kategorieSouhlasu($n);   // na co se ptá cookie lišta; prázdné = kód se vkládá rovnou
 /** Kód reklamy nebo měření: se souhlasem jako neživý <template> (oživí ho verejne.js po povolení), jinak rovnou. */
@@ -170,6 +171,7 @@ switch ($stranka) {
         $aktivni = '';
         $titulek = $q !== '' ? 'Hledání: ' . $q : 'Hledání';
         $f = $web->hledej($q, $vse, (int)($_GET['strana'] ?? 1));
+        if ($f['vyrazy']) $hledaniPocet = (int)$f['celkem'];
         $adresa = static fn(array $navic = []): string => '?' . http_build_query(['s' => 'hledat', 'q' => $q] + ($vse ? [] : ['q_rezim' => 'kterykoli']) + $navic);
         $pod = !$f['vyrazy'] ? 'Zadejte, co hledáte – název, štítek, autora nebo popis fotografie.'
             : ($f['celkem'] > 0 ? 'Nalezeno ' . $fotografii($f['celkem']) . '.' : '');
@@ -230,7 +232,7 @@ if ($kod === 404) {
 }
 
 // ---------- měření návštěvnosti a cookie lišta ----------
-$mereni = Web::meri($n) ? $vlozKod((string)$n['mereni_kod'], 'mereni') . "\n" : '';
+$mereni = Web::maMericiKod($n) ? $vlozKod((string)$n['mereni_kod'], 'mereni') . "\n" : '';
 $mereniHlavicka = $n['mereni_umisteni'] === 'hlavicka' ? $mereni : '';
 $mereniKonec = $n['mereni_umisteni'] === 'hlavicka' ? '' : $mereni;
 $zasadyOdkaz = $n['zasady_zapnuto'] ? '?s=' . Web::ZASADY : '';
@@ -253,13 +255,30 @@ if ($souhlas) {
         . '<button type="button" class="tlacitko hlavni" data-cookies-akce="vse">Přijmout vše</button></div></div></div>';
 }
 
+// 0.8.17: Matomo podle adresy a ID – vlastní skript assets/matomo.js s údaji v data-*, takže stačí přísné CSP s povoleným serverem Matomo.
+// Se souhlasem s cookies je stejně jako měřicí kód jen neživý <template>; na stránce výsledků hledání se místo zobrazení stránky měří hledání.
+$matomo = Web::matomo($n);
+$matomoHlavicka = '';
+if ($matomo) {
+    $znacka = '<script src="assets/matomo.js?v=' . $h($app->verze) . '" data-url="' . $h($matomo['url']) . '" data-id="' . $h($matomo['id']) . '"'
+        . ($matomo['bez_cookies'] ? ' data-bez-cookies' : '')
+        . ($hledaniPocet !== null ? ' data-hledat="' . $h($q) . '" data-pocet="' . $hledaniPocet . '"' : '') . ' defer></script>';
+    $matomoHlavicka = (isset($souhlas['mereni']) ? '<template data-souhlas="mereni">' . $znacka . '</template>' : $znacka) . "\n";
+}
+// 0.8.17: vlastní skripty na čtyřech místech; každý se načte hned, nebo až po souhlasu s měřením / reklamou (podle nastavení u místa)
+$skript = static function (string $misto) use ($n, $vlozKod): string {
+    $kod = Web::skript($n, $misto);
+    return $kod === '' ? '' : $vlozKod($kod, (string)$n['skripty_souhlas'][$misto]) . "\n";
+};
+$skripty = array_map($skript, array_combine(array_keys(Web::MISTA_SKRIPTU), array_keys(Web::MISTA_SKRIPTU)));
+
 // ---------- rozvržení ----------
 http_response_code($kod);
 header('Content-Type: text/html; charset=utf-8');
 // 0.8.11: hlavní stránka (náhodná úvodní fotka z až pěti, náhodné doporučené) se při každém načtení liší – prohlížeč ji vždy ověří u serveru
 header('Cache-Control: ' . ($stranka === 'domu' ? 'no-cache' : 'public, max-age=60'));
 header('X-Frame-Options: SAMEORIGIN');
-header('Content-Security-Policy: ' . Web::csp($kodNaStrance));
+header('Content-Security-Policy: ' . Web::csp($kodNaStrance, $matomo ? Web::puvod($matomo['url']) : ''));
 if ($n['skryt_vyhledavacum']) header('X-Robots-Tag: noindex, nofollow');
 elseif ($noindex) header('X-Robots-Tag: noindex, follow');
 $v = $h($app->verze);
@@ -269,6 +288,7 @@ $popisStranky = $n['podnadpis'] !== '' ? $n['podnadpis'] : $n['nadpis'];
 <html lang="cs">
 <head>
 <meta charset="utf-8">
+<?= $skripty['head_zacatek'] ?>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= $h($titulek !== '' ? $titulek . ' – ' . $n['nazev'] : $n['nazev'] . ' – ' . $n['nadpis']) ?></title>
 <meta name="description" content="<?= $h($popisStranky) ?>">
@@ -281,8 +301,11 @@ $popisStranky = $n['podnadpis'] !== '' ? $n['podnadpis'] : $n['nadpis'];
 <link rel="icon" href="assets/ikona.svg" type="image/svg+xml">
 <script src="assets/verejne.js?v=<?= $v ?>" defer></script>
 <?= $mereniHlavicka ?>
+<?= $matomoHlavicka ?>
+<?= $skripty['head_konec'] ?>
 </head>
 <body>
+<?= $skripty['body_zacatek'] ?>
 <?= VerejneRozvrzeni::zahlavi($n, $aktivni, true, true, $web->logoAdresa(), $q) ?>
 <main>
 <?= $obsah ?>
@@ -290,5 +313,6 @@ $popisStranky = $n['podnadpis'] !== '' ? $n['podnadpis'] : $n['nadpis'];
 <?= VerejneRozvrzeni::paticka($n, $zasadyOdkaz, (bool)$souhlas, (bool)$n['odkaz_administrace']) ?>
 <?= $lista ?>
 <?= $mereniKonec ?>
+<?= $skripty['body_konec'] ?>
 </body>
 </html>

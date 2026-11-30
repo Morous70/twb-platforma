@@ -20,6 +20,9 @@ namespace MediaGalerie;
  * a vlastní grafické logo (tabulka web_files, vydává logo.php) v záhlaví webu, na přihlášení a v administraci; bez loga zůstává znak + název.
  * 0.8.12: u každé reklamní pozice volba „Reklama“ malým písmem nad bannerem (reklama_stitek) a karta Vlastní CSS (vlastni_css): styly se
  * vydávají jako samostatný soubor (verejne.php?s=vlastni.css&v=<otisk>), takže stačí přísné CSP style-src 'self' a CSS nemůže „vyskočit“ do HTML stránky.
+ * 0.8.17: Matomo jen adresou serveru a ID webu (karta Měření návštěvnosti) – sledovací kód sestaví assets/matomo.js, takže CSP zůstane přísné, jen povolí
+ * server Matomo (script-src, connect-src). Karta Vlastní skripty: čtyři místa pro vlastní kód (za <head>, před </head>, za <body>, před </body>),
+ * u každého, po jakém souhlasu s cookies se smí načíst (hned / měření / reklama); stránka s vlastním kódem dostane volnější CSP jako s reklamou.
  */
 final class Web
 {
@@ -59,6 +62,14 @@ final class Web
         'mereni_zapnuto' => false,
         'mereni_kod' => '',
         'mereni_umisteni' => 'konec',
+        // 0.8.17: Matomo – adresa serveru a ID webu, kód sestaví assets/matomo.js
+        'matomo_url' => '',
+        'matomo_id' => '',
+        'matomo_bez_cookies' => false,
+        // 0.8.17: vlastní skripty na čtyřech místech stránky a souhlas, po kterém se smí načíst
+        'skripty_zapnuto' => true,
+        'skripty' => ['head_zacatek' => '', 'head_konec' => '', 'body_zacatek' => '', 'body_konec' => ''],
+        'skripty_souhlas' => ['head_zacatek' => 'mereni', 'head_konec' => 'mereni', 'body_zacatek' => 'mereni', 'body_konec' => 'mereni'],
         // GDPR a cookies
         'cookies_souhlas' => true,
         'zasady_zapnuto' => false,
@@ -79,6 +90,19 @@ final class Web
     public const UMISTENI_MERENI = [
         'konec' => 'Na konci stránky (před </body>) – bezpečné pro jakýkoli kód včetně <noscript>',
         'hlavicka' => 'Do hlavičky (<head>) – když to nástroj výslovně chce',
+    ];
+    /** 0.8.17: místa pro vlastní skripty: klíč => [název, kam přesně se kód vloží]. */
+    public const MISTA_SKRIPTU = [
+        'head_zacatek' => ['Za <head>', 'Hned na začátku hlavičky (za <meta charset>, před styly webu) – kód, který chce být co nejvýš, např. Google Tag Manager.'],
+        'head_konec' => ['Před </head>', 'Na konci hlavičky – ověření webu (meta značky), načtení cizích skriptů, písem a stylů.'],
+        'body_zacatek' => ['Za <body>', 'Hned na začátku stránky před záhlavím – např. <noscript> část Google Tag Manageru.'],
+        'body_konec' => ['Před </body>', 'Úplně na konci stránky – chat, widgety a skripty, které nemají zdržet načtení stránky.'],
+    ];
+    /** 0.8.17: kdy se vlastní skript smí načíst, když se web ptá na souhlas s cookies. */
+    public const SOUHLAS_SKRIPTU = [
+        'vzdy' => 'Hned – nepotřebuje souhlas (ověření webu, vlastní funkce bez cookies)',
+        'mereni' => 'Až po souhlasu s měřením návštěvnosti',
+        'reklama' => 'Až po souhlasu s reklamou',
     ];
     /** Adresa (?s=…) stránky se zásadami; .htaccess vede i /zasady-ochrany-osobnich-udaju. */
     public const ZASADY = 'zasady-ochrany-osobnich-udaju';
@@ -119,6 +143,14 @@ final class Web
         $out['reklama_stitek'] = array_replace(self::VYCHOZI['reklama_stitek'], is_array($n['reklama_stitek'] ?? null) ? array_map('boolval', array_intersect_key($n['reklama_stitek'], self::VYCHOZI['reklama_stitek'])) : []);
         $out['vlastni_css_zapnuto'] = (bool)$out['vlastni_css_zapnuto'];
         $out['vlastni_css'] = (string)$out['vlastni_css'];
+        // 0.8.17: Matomo a vlastní skripty (nastavení z 0.8.16 a dřív je nemá – zůstanou výchozí)
+        $out['matomo_url'] = (string)$out['matomo_url'];
+        $out['matomo_id'] = (string)$out['matomo_id'];
+        $out['matomo_bez_cookies'] = (bool)$out['matomo_bez_cookies'];
+        $out['skripty_zapnuto'] = (bool)$out['skripty_zapnuto'];
+        $out['skripty'] = array_replace(self::VYCHOZI['skripty'], is_array($n['skripty'] ?? null) ? array_map('strval', array_intersect_key($n['skripty'], self::VYCHOZI['skripty'])) : []);
+        $souhlasy = is_array($n['skripty_souhlas'] ?? null) ? array_intersect_key($n['skripty_souhlas'], self::VYCHOZI['skripty_souhlas']) : [];
+        $out['skripty_souhlas'] = array_replace(self::VYCHOZI['skripty_souhlas'], array_filter(array_map('strval', $souhlasy), fn($v) => isset(self::SOUHLAS_SKRIPTU[$v])));
         if (!isset($n['reklama'])) {
             // nastavení z 0.8.0–0.8.2: z reklamních ploch zůstane jen kód (textové plochy byly jen ukázka), kód do hlavičky → měření
             foreach (['banner1' => 'pod_uvodem', 'banner2' => 'pod_galeriemi'] as $stary => $pozice) {
@@ -146,7 +178,7 @@ final class Web
     }
 
     /** Části stránky Veřejný web (karty), každá se ukládá svým formulářem. */
-    public const CASTI = ['zaklad' => 'Základ a texty', 'reklama' => 'Reklama', 'mereni' => 'Měření návštěvnosti', 'gdpr' => 'GDPR a cookies', 'css' => 'Vlastní CSS'];
+    public const CASTI = ['zaklad' => 'Základ a texty', 'reklama' => 'Reklama', 'mereni' => 'Měření návštěvnosti', 'skripty' => 'Vlastní skripty', 'gdpr' => 'GDPR a cookies', 'css' => 'Vlastní CSS'];
 
     /** Uloží jednu část nastavení z formuláře (administrace → Veřejný web). @param array<string, mixed> $p */
     public function uloz(string $cast, array $p): void
@@ -158,6 +190,7 @@ final class Web
             'mereni' => $this->mereni($n, $p),
             'gdpr' => $this->gdpr($n, $p),
             'css' => $this->css($n, $p),
+            'skripty' => $this->skripty($n, $p),
             default => throw new Chyba('Neznámá část nastavení.'),
         };
         $this->app->nastaveni()->uloz('web', (string)json_encode($n, JSON_UNESCAPED_UNICODE));
@@ -252,6 +285,67 @@ final class Web
         $kam = (string)($p['mereni_umisteni'] ?? 'konec');
         if (!isset(self::UMISTENI_MERENI[$kam])) throw new Chyba('Vyberte, kam měřicí kód vložit.');
         $n['mereni_umisteni'] = $kam;
+        // 0.8.17: Matomo; chybí-li pole ve formuláři (starší klient), zůstane dosavadní nastavení
+        if (array_key_exists('matomo_url', $p) || array_key_exists('matomo_id', $p)) {
+            $n['matomo_url'] = self::matomoAdresa((string)($p['matomo_url'] ?? ''));
+            $id = trim((string)($p['matomo_id'] ?? ''));
+            if ($id !== '' && !preg_match('/^[1-9]\d{0,8}$/', $id)) throw new Chyba('ID webu v Matomu je kladné celé číslo (najdete ho v Matomu v Administrace → Webové stránky → Spravovat).');
+            if (($n['matomo_url'] === '') !== ($id === '')) throw new Chyba('Pro Matomo vyplňte adresu serveru i ID webu (nebo obojí nechte prázdné).');
+            $n['matomo_id'] = $id;
+            $n['matomo_bez_cookies'] = !empty($p['matomo_bez_cookies']);
+        }
+    }
+
+    /**
+     * Adresa serveru Matomo (0.8.17) sjednocená na „https://server/cesta/“: doplní https:// a koncové lomítko, odebere matomo.php / matomo.js / index.php,
+     * které se sem často vloží omylem. Jen https (web běží na https a CSP pak povolí jen tento původ). '' = Matomo nepoužívat.
+     */
+    public static function matomoAdresa(string $url): string
+    {
+        $u = trim($url);
+        if ($u === '') return '';
+        if (str_starts_with($u, '//')) $u = 'https:' . $u;
+        elseif (!preg_match('~^[a-z][a-z0-9+.-]*://~i', $u)) $u = 'https://' . $u;
+        $c = parse_url($u);
+        $chyba = 'Adresa serveru Matomo musí být https://… bez otazníku, např. https://matomo.example.cz/';
+        if (!is_array($c) || strtolower($c['scheme'] ?? '') !== 'https' || empty($c['host']) || isset($c['query']) || isset($c['fragment']) || isset($c['user']) || isset($c['pass'])
+            || !preg_match('/^[a-z0-9.-]+$/i', $c['host']) || mb_strlen($u) > 300) throw new Chyba($chyba);
+        $cesta = (string)preg_replace('~/(matomo|piwik)\.(php|js)$|/index\.php$~i', '/', $c['path'] ?? '/');
+        if (!preg_match('#^[A-Za-z0-9._~/-]*$#', $cesta)) throw new Chyba($chyba);
+        $cesta = '/' . trim($cesta, '/');
+        return 'https://' . strtolower($c['host']) . (isset($c['port']) ? ':' . $c['port'] : '') . rtrim($cesta, '/') . '/';
+    }
+
+    /** Matomo k použití na webu (měření zapnuté, adresa i ID vyplněné), jinak null. @param array<string, mixed> $n @return array{url: string, id: string, bez_cookies: bool}|null */
+    public static function matomo(array $n): ?array
+    {
+        if (!$n['mereni_zapnuto'] || $n['matomo_url'] === '' || $n['matomo_id'] === '') return null;
+        return ['url' => (string)$n['matomo_url'], 'id' => (string)$n['matomo_id'], 'bez_cookies' => (bool)$n['matomo_bez_cookies']];
+    }
+
+    /** Původ serveru Matomo pro CSP („https://server[:port]“). */
+    public static function puvod(string $url): string
+    {
+        $c = (array)parse_url($url);
+        return 'https://' . ($c['host'] ?? '') . (isset($c['port']) ? ':' . $c['port'] : '');
+    }
+
+    /** Vlastní skripty (0.8.17). @param array<string, mixed> $n @param array<string, mixed> $p */
+    private function skripty(array &$n, array $p): void
+    {
+        $n['skripty_zapnuto'] = !empty($p['skripty_zapnuto']);
+        foreach (self::MISTA_SKRIPTU as $k => [$nazev]) {
+            $n['skripty'][$k] = self::kod($p, "skript_{$k}", "Skript – {$nazev}");
+            $kdy = (string)($p["skript_souhlas_{$k}"] ?? $n['skripty_souhlas'][$k]);
+            if (!isset(self::SOUHLAS_SKRIPTU[$kdy])) throw new Chyba("Vyberte, kdy se smí načíst skript „{$nazev}“.");
+            $n['skripty_souhlas'][$k] = $kdy;
+        }
+    }
+
+    /** Kód vlastního skriptu na daném místě ('' = nic). @param array<string, mixed> $n */
+    public static function skript(array $n, string $misto): string
+    {
+        return $n['skripty_zapnuto'] ? (string)($n['skripty'][$misto] ?? '') : '';
     }
 
     /** @param array<string, mixed> $n @param array<string, mixed> $p */
@@ -287,7 +381,20 @@ final class Web
     /** Měří se? (zapnuto a je kód) @param array<string, mixed> $n */
     public static function meri(array $n): bool
     {
+        return $n['mereni_zapnuto'] && ($n['mereni_kod'] !== '' || self::matomo($n) !== null);
+    }
+
+    /** Je měřicí kód vložený ručně (pole Měřicí kód)? Matomo podle adresy a ID se počítá zvlášť (0.8.17). @param array<string, mixed> $n */
+    public static function maMericiKod(array $n): bool
+    {
         return $n['mereni_zapnuto'] && $n['mereni_kod'] !== '';
+    }
+
+    /** Čeká některý vlastní skript na souhlas s danou kategorií (mereni, reklama)? (0.8.17) @param array<string, mixed> $n */
+    public static function skriptCeka(array $n, string $kategorie): bool
+    {
+        foreach (array_keys(self::MISTA_SKRIPTU) as $k) if (self::skript($n, $k) !== '' && $n['skripty_souhlas'][$k] === $kategorie) return true;
+        return false;
     }
 
     /** Je vyplněná aspoň jedna reklamní pozice (a reklama zapnutá)? @param array<string, mixed> $n */
@@ -301,7 +408,8 @@ final class Web
     public static function kategorieSouhlasu(array $n): array
     {
         if (!$n['cookies_souhlas']) return [];
-        return array_filter(['mereni' => self::meri($n) ? 'Měření návštěvnosti' : '', 'reklama' => self::maReklamu($n) ? 'Reklama' : '']);
+        return array_filter(['mereni' => self::meri($n) || self::skriptCeka($n, 'mereni') ? 'Měření návštěvnosti' : '',
+            'reklama' => self::maReklamu($n) || self::skriptCeka($n, 'reklama') ? 'Reklama' : '']);
     }
 
     /** Název webu v textu zásad: vyplněný „Název stránky“, jinak doména, jinak název webu. @param array<string, mixed> $n */
@@ -332,7 +440,11 @@ final class Web
             . "Slouží k provozu a ochraně webu před útoky (oprávněný zájem), uchovávají se jen po dobu nutnou pro provoz a bezpečnost.\n"
             . ($souhlas ? "- **Vaše volba cookies** – v prohlížeči uložíme nezbytnou cookie `" . self::COOKIE_SOUHLAS . "` s tím, co jste povolili. Platí rok a nic jiného neobsahuje.\n" : '');
         if (self::meri($n)) {
-            $t .= "- **Měření návštěvnosti** – používáme nástroj pro měření návštěvnosti, který může ukládat cookies a zpracovávat údaje o návštěvě "
+            $matomo = self::matomo($n);
+            $t .= "- **Měření návštěvnosti** – používáme nástroj pro měření návštěvnosti"
+                . ($matomo ? " Matomo (server " . (string)parse_url($matomo['url'], PHP_URL_HOST) . ")" : '')
+                . ($matomo && $matomo['bez_cookies'] && !self::maMericiKod($n) ? ", nastavený tak, aby neukládal cookies; zpracovává údaje o návštěvě "
+                    : ", který může ukládat cookies a zpracovávat údaje o návštěvě ")
                 . "(zkrácenou nebo celou IP adresu, prohlížené stránky, zařízení). Výsledky používáme jen souhrnně ke zlepšení webu."
                 . ($souhlas ? " Načte se jen s vaším souhlasem." : '') . "\n";
         }
@@ -507,9 +619,12 @@ final class Web
      * reklamních systémů a měřicích nástrojů (AdSense, Sklik, Revive, Matomo… načítají skripty z různých domén a vkládají vložené skripty a styly),
      * proto https: a 'unsafe-inline'; zůstává zákaz vložení stránky do cizího rámu, změny <base> a odeslání formulářů jinam.
      */
-    public static function csp(bool $sKodem): string
+    public static function csp(bool $sKodem, string $matomo = ''): string
     {
-        if (!$sKodem) return "default-src 'self'; img-src 'self' https: data:; style-src 'self'; script-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'";
+        // 0.8.17: Matomo podle adresy a ID nechá CSP přísné – povolí jen svůj server (načtení matomo.js, odeslání měření; obrázek pokrývá img-src https:)
+        $m = $matomo !== '' ? ' ' . $matomo : '';
+        if (!$sKodem) return "default-src 'self'; img-src 'self' https: data:; style-src 'self'; script-src 'self'{$m}; "
+            . ($m !== '' ? "connect-src 'self'{$m}; " : '') . "frame-ancestors 'self'; base-uri 'self'; form-action 'self'";
         return "default-src 'self' https:; img-src 'self' https: data: blob:; style-src 'self' 'unsafe-inline' https:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https:; "
             . "frame-src https:; connect-src 'self' https:; font-src 'self' https: data:; media-src 'self' https:; frame-ancestors 'self'; base-uri 'self'; form-action 'self'";
     }

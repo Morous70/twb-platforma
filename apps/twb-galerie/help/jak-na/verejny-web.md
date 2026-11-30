@@ -4,7 +4,7 @@ sekce: jak-na
 admin: ne
 kontext: web
 souvisi: verejne-odkazy, kategorie-a-tagy
-klicova: web, vyhledávání, hledání, hledat, fulltext, hlavní stránka, veřejná galerie, reklama, banner, adsense, sklik, reklamní kód, ads.txt, měření návštěvnosti, matomo, gdpr, cookies, souhlas, zásady ochrany osobních údajů, o galerii, úvodní fotka, úvodní fotky, ohnisko, useknutá fotka, logo, vlastní logo, vlastní css, css, styly, vzhled, štítek reklama, označení reklamy, doporučené fotografie, doporučená, mřížka
+klicova: web, vlastní skripty, skript, head, body, google tag manager, ověření webu, vyhledávání, hledání, hledat, fulltext, hlavní stránka, veřejná galerie, reklama, banner, adsense, sklik, reklamní kód, ads.txt, měření návštěvnosti, matomo, gdpr, cookies, souhlas, zásady ochrany osobních údajů, o galerii, úvodní fotka, úvodní fotky, ohnisko, useknutá fotka, logo, vlastní logo, vlastní css, css, styly, vzhled, štítek reklama, označení reklamy, doporučené fotografie, doporučená, mřížka
 ---
 # Veřejný web
 
@@ -51,7 +51,7 @@ U kategorie v **Kategorie → Upravit** nastavíte:
 Stránka galerie ukazuje fotky po 36, nejnovější první. Kliknutím se fotka zvětší, šipkami (nebo posunem prstu) se listuje, Esc okno zavře.
 V popisku je uvedení autora podle licence (např. „Foto: Jana Nováková, CC BY 4.0“).
 
-Stránka **Veřejný web** má karty **Základ a texty** (rozdělená do skupin Stav webu, Logo a patička, Úvodní část, Vybrané galerie, Doporučené fotografie a Stránka O galerii), **Reklama**, **Měření návštěvnosti**, **GDPR a cookies** a **Vlastní CSS**; každá se ukládá svým tlačítkem Uložit.
+Stránka **Veřejný web** má karty **Základ a texty** (rozdělená do skupin Stav webu, Logo a patička, Úvodní část, Vybrané galerie, Doporučené fotografie a Stránka O galerii), **Reklama**, **Měření návštěvnosti**, **Vlastní skripty**, **GDPR a cookies** a **Vlastní CSS**; každá se ukládá svým tlačítkem Uložit.
 
 ## Reklama
 Vypínač **Zobrazovat reklamu na veřejných stránkách** a pro každou pozici jedno pole pro **kód z reklamního systému** (AdSense, Sklik,
@@ -70,6 +70,21 @@ Se zapnutým souhlasem s cookies se štítek ukáže až spolu s reklamou, nikdy
 ## Měření návštěvnosti
 Vypínač **Měřit návštěvnost veřejných stránek**, pole **Měřicí kód** (celý úsek z Matomo, Google Analytics apod., klidně s `<noscript>`)
 a **Kam kód vložit**: na konec stránky (bezpečné pro jakýkoli kód) nebo do hlavičky, když to nástroj výslovně chce. Do administrace se kód nevkládá.
+
+**Matomo** nepotřebuje kopírovat kód: vyplňte **Adresu serveru Matomo** (např. `https://matomo.example.cz/`, stačí i bez `https://`) a **ID webu**
+(v Matomu *Administrace → Webové stránky → Spravovat*). Web si sledovací kód sestaví sám, vloží ho před `</head>` a zůstane na přísném zabezpečení –
+povolí jen váš server Matomo. Na stránce výsledků hledání se do Matoma zapíše jako *vyhledávání na webu* (hledaný text a počet výsledků).
+Volba **Měřit bez cookies** zapne v Matomu režim bez cookies. Se zapnutým souhlasem s cookies se Matomo načte až po souhlasu s měřením.
+
+## Vlastní skripty
+Karta **Vlastní skripty** má vypínač a čtyři místa pro vlastní kód (HTML, `<script>`, `<meta>`, `<link>`…):
+- **Za `<head>`** – hned na začátku hlavičky (za `<meta charset>`), např. Google Tag Manager,
+- **Před `</head>`** – konec hlavičky, např. ověření webu meta značkou,
+- **Za `<body>`** – začátek stránky, např. `<noscript>` část Google Tag Manageru,
+- **Před `</body>`** – úplný konec stránky, např. chat nebo widget.
+
+U každého místa zvolíte, **kdy se smí načíst**: hned (nepotřebuje souhlas), až po souhlasu s měřením návštěvnosti, nebo až po souhlasu s reklamou.
+Kód se vypíše přesně tak, jak ho napíšete. Platí jen pro veřejné stránky – přihlášení a administrace zůstávají beze změny.
 
 ## GDPR a cookies
 - **Ptát se návštěvníků na souhlas s cookies** – dole na webu se ukáže lišta (Přijmout vše / Odmítnout / Nastavení). Dokud návštěvník

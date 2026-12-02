@@ -32,7 +32,8 @@ s předponou e-shopu a druhu e-mailu, např. `kazbo-odeslano-#ORDER_ID#` – ka�
    V blokovém editoru (Mosaico) použijte obrázek s odkazem: do adresy obrázku dejte adresu `…/d/obr.php?…` a do odkazu `…/d/klik.php?…` z kódu.
 4. Pošlete si zkušební objednávku a zkontrolujte, že banner je vidět a kliknutí vede na cíl.
 
-Když by e-shop značku v adrese nenahradil, nic se nerozbije: všem zákazníkům se ukáže stejný banner (vše za `#` prohlížeč do adresy neposílá).
+**Zkušební e-mail z editoru** značku nenahradí (nemá z jaké objednávky ji vzít). Banner se ukáže, ale kliknutí pozná správný banner jen podle IP adresy, takže ověřujte na skutečné objednávce.
+Nenahrazenou značku aplikace pozná, nic si pod ní nezapamatuje a zapíše upozornění do **Protokolu**. Na stránce zóny v části **Poslední otevřené e-maily** vidíte hodnoty, se kterými se banner načetl – mají se lišit objednávka od objednávky.
 
 ## Co v e-mailu jde
 - Jen **obrázkové bannery a slidy** (JPG, PNG, GIF, i animovaný GIF). HTML a HTML5 bannery v e-mailu nefungují – zóna je pro e-mail přeskočí.

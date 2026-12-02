@@ -129,6 +129,18 @@ foreach (Bannery::ROZMERY as $r => $n) $rozmery[$r] = str_replace('x', '×', $r)
     <p class="slabe mala">Na co myslet: Outlook a některé webmaily obrázky blokují, dokud je čtenář nepovolí. Gmail načítá obrázky přes svůj server a ukládá si je,
       Apple Mail je stahuje předem i u nepřečtených zpráv – počty zobrazení z e-mailů jsou proto jen orientační. Další otevření stejné zprávy ukáže stejný banner.
       <a href="<?= Ui::h(Ui::odkaz('napoveda', ['s' => 'reklama-v-emailu'])) ?>">Víc v nápovědě</a>.</p>
+    <?php $posledni = $app->db->q("SELECT m.n, m.at, b.name FROM view_map m LEFT JOIN banners b ON b.id = m.banner_id
+        WHERE m.zone_id = ? AND m.n NOT LIKE 'ip%' ORDER BY m.at DESC LIMIT 10", [$id])->fetchAll(); ?>
+    <details class="mala"><summary>Poslední otevřené e-maily (<?= count($posledni) ?>)</summary>
+      <p class="slabe">Hodnota n, se kterou se načetl obrázek. Má se lišit e-mail od e-mailu – stejná hodnota u všech znamená, že rozesílací nástroj značku nenahrazuje
+        (podrobnosti pak najdete v Protokolu). Proklik vede na banner zapamatovaný pod hodnotou n z odkazu.</p>
+      <?php if (!$posledni): ?><p class="slabe">Zatím žádný.</p><?php else: ?>
+      <div class="tabulka-obal"><table><tr><th>n</th><th>Banner</th><th>Kdy</th></tr>
+        <?php foreach ($posledni as $r): ?><tr><td><code><?= Ui::h(preg_match('/^h[0-9a-f]{40}$/', $r['n']) ? 'otisk ' . substr($r['n'], 1, 8) . '…' : $r['n']) ?></code></td>
+          <td><?= Ui::h((string)($r['name'] ?? 'smazaný')) ?></td><td><?= date('j. n. Y H:i', (int)$r['at']) ?></td></tr><?php endforeach; ?>
+      </table></div>
+      <?php endif; ?>
+    </details>
     <?php endif; ?>
     <div class="tlacitka" style="margin-top:.4rem"><button type="button" class="maly" data-kopirovat="kod-<?= $zp ?>">Kopírovat</button></div>
   </details>

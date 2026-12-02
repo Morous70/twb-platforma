@@ -272,18 +272,34 @@ final class Dorucovani
      */
     public function proOdkaz(array $zona, Kontext $k, string $n, int $sirkaMista = 0): ?array
     {
+        $b = null;
         if ($n !== '' && ($zap = $this->zapamatovany($n, (int)$zona['id']))) {
-            foreach ($this->kandidati($zona, $k, Bannery::OBRAZKOVE) as $b) {
-                if ((int)$b['id'] === $zap[0] && (int)$b['campaign_id'] === $zap[1]) {
+            foreach ($this->kandidati($zona, $k, Bannery::OBRAZKOVE) as $c) {
+                if ((int)$c['id'] === $zap[0] && (int)$c['campaign_id'] === $zap[1]) {
+                    $b = $c;
                     $b['zarizeni'] = $k->zarizeni();
                     $k->vynechat[(int)$b['id']] = true;
-                    return $b;
+                    break;
                 }
             }
         }
-        $b = $this->vyber($zona, $k, Bannery::OBRAZKOVE, $sirkaMista);
-        if ($b && $n !== '') $this->zapamatuj($n, (int)$zona['id'], (int)$b['id'], $k->ted(), (int)$b['campaign_id']);
+        if (!$b) {
+            $b = $this->vyber($zona, $k, Bannery::OBRAZKOVE, $sirkaMista);
+            if ($b && $n !== '') $this->zapamatuj($n, (int)$zona['id'], (int)$b['id'], $k->ted(), (int)$b['campaign_id']);
+        }
+        // záloha pro proklik bez platného n: poslední banner zobrazený z této IP adresy (e-mailový program bez proxy)
+        if ($b && ($ip = $this->klicIp($k)) !== '') $this->zapamatuj($ip, (int)$zona['id'], (int)$b['id'], $k->ted(), (int)$b['campaign_id']);
         return $b;
+    }
+
+    /**
+     * Klíč „IP adresa“ pro tabulku view_map (otisk s tajným klíčem, adresa se neukládá); prázdný bez IP.
+     * Proklik z e-mailu, jehož odkaz nemá platné n, vede na banner, který se naposledy zobrazil stejné IP adrese v zóně
+     * (funguje u programů, které obrázky stahují samy – ne přes proxy Gmailu nebo Apple Mailu).
+     */
+    public function klicIp(Kontext $k): string
+    {
+        return $k->ip === '' ? '' : 'ip' . substr(hash_hmac('sha256', 'ip|' . $k->ip, $this->tajemstvi()), 0, 40);
     }
 
     /** Banner a kampaň zapamatované pod n, nebo null. @return ?array{0:int, 1:int} */

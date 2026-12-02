@@ -19,6 +19,6 @@ klicova: iframe, popup, xml-rpc, e-mail, php, json
 | XML-RPC | stávající kód pro Revive (`openads.view`) stačí přesměrovat |
 | JSON | vlastní aplikace |
 
-U **e-mailu** zadejte značku příjemce z rozesílacího nástroje (v Mailchimpu `*|UNIQID|*`), nebo nahraďte NAHODNE v obou adresách stejnou hodnotou – obrázek a kliknutí pak vedou na stejný banner. Podrobně v [Reklama v e-mailu a newsletteru](reklama-v-emailu).
+U **e-mailu** zadejte značku příjemce z rozesílacího nástroje (v Mailchimpu `*|UNIQID|*`, v Eshop-rychle `#ORDER_ID#`), nebo nahraďte NAHODNE v obou adresách stejnou hodnotou – obrázek a kliknutí pak vedou na stejný banner. Podrobně v [Reklama v e-mailu a newsletteru](reklama-v-emailu).
 
 U vložení ze serveru (PHP, XML-RPC) nejsou k dispozici cookies návštěvníka, proto se tam neuplatní frekvence; cílení na stránku potřebuje adresu stránky v parametru.

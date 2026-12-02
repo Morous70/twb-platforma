@@ -3,7 +3,7 @@ titulek: Reklama v e-mailu a newsletteru
 sekce: jak-na
 admin: ne
 souvisi: zpusoby-vlozeni, weby-a-zony, druhy-banneru, statistiky
-klicova: e-mail, newsletter, mailchimp, obrázek s odkazem, uniqid, gmail, outlook, apple mail
+klicova: e-mail, newsletter, mailchimp, eshop-rychle, objednávka, avízo, obrázek s odkazem, uniqid, gmail, outlook, apple mail
 ---
 # Reklama v e-mailu a newsletteru
 
@@ -21,6 +21,18 @@ Obě adresy mají stejnou hodnotu `n`, proto kliknutí vede vždy na banner, kte
 
 Bez značky v kódu zůstane `NAHODNE`; nahraďte ho v obou adresách stejnou hodnotou. Jedna hodnota pro celou rozesílku také funguje, všichni čtenáři pak uvidí stejný banner.
 Značka s e-mailovou adresou se do databáze neukládá, jen její otisk.
+
+## E-maily e-shopu (Eshop-rychle)
+Banner jde vložit i do e-mailů, které e-shop posílá zákazníkům (potvrzení objednávky, platba, odeslání). Jako značku použijte číslo objednávky `#ORDER_ID#`
+s předponou e-shopu a druhu e-mailu, např. `kazbo-odeslano-#ORDER_ID#` – každý e-mail objednávky pak má vlastní banner a čísla objednávek z různých e-shopů se nepletou.
+
+1. Pro každý e-shop založte web (např. „kazbo.cz – e-maily“) a zónu, třeba 600×200. Zvlášť zóny dávají zvlášť statistiky.
+2. V zóně zadejte značku (`kazbo-odeslano-#ORDER_ID#`) a zkopírujte kód.
+3. V Eshop-rychle: **E-shop → Objednávky → Stavy objednávek a avíza**, vyberte stav, upravte e-mail a kód vložte přes úpravu HTML.
+   V blokovém editoru (Mosaico) použijte obrázek s odkazem: do adresy obrázku dejte adresu `…/d/obr.php?…` a do odkazu `…/d/klik.php?…` z kódu.
+4. Pošlete si zkušební objednávku a zkontrolujte, že banner je vidět a kliknutí vede na cíl.
+
+Když by e-shop značku v adrese nenahradil, nic se nerozbije: všem zákazníkům se ukáže stejný banner (vše za `#` prohlížeč do adresy neposílá).
 
 ## Co v e-mailu jde
 - Jen **obrázkové bannery a slidy** (JPG, PNG, GIF, i animovaný GIF). HTML a HTML5 bannery v e-mailu nefungují – zóna je pro e-mail přeskočí.

@@ -114,7 +114,7 @@ foreach (Bannery::ROZMERY as $r => $n) $rozmery[$r] = str_replace('x', '×', $r)
       <input type="hidden" name="p" value="zona"><input type="hidden" name="id" value="<?= (int)$z['id'] ?>">
       <label class="pole"><span>Značka příjemce z rozesílacího nástroje</span>
         <input name="znacka" value="<?= Ui::h($emailVolby['znacka'] === 'NAHODNE' ? '' : $emailVolby['znacka']) ?>" maxlength="100" placeholder="např. *|UNIQID|*" list="email-znacky" spellcheck="false">
-        <datalist id="email-znacky"><option value="*|UNIQID|*">Mailchimp – ID příjemce</option></datalist>
+        <datalist id="email-znacky"><option value="*|UNIQID|*">Mailchimp – ID příjemce</option><option value="#ORDER_ID#">Eshop-rychle – číslo objednávky</option></datalist>
         <small>Nástroj ji v každém e-mailu nahradí jedinečnou hodnotou příjemce (ID kontaktu, ID zprávy). Prázdné = v kódu zůstane NAHODNE k ručnímu nahrazení.</small></label>
       <?php if ($sirky): ?>
       <label class="pole"><span>Nejširší banner v e-mailu</span><select name="sirka">

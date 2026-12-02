@@ -18,6 +18,7 @@ Aplikace je složená z modulů platformy (`modules/`), vlastní kód je v `lib/
 | 0.9 | Reklamy podle zařízení: responzivní zóna se seznamem rozměrů (výběr podle šířky místa na stránce, nic se nezmenšuje), banner jen pro některá zařízení, zařízení podle šířky okna (záloha User-Agent), statistiky po zařízeních, obrázek 2× (srcset) | hotovo |
 | 0.9.1 | Prázdný rozměr responzivní zóny (`728x0` = od 728 px do dalšího širšího rozměru nic) | hotovo |
 | 0.10 | Reklama v e-mailu a newsletteru: kód se značkou příjemce z rozesílacího nástroje, stejný banner při dalším otevření zprávy, šířka banneru u responzivní zóny, e-mailové adresy jen jako otisk, nápověda s omezeními e-mailových programů | hotovo |
+| 0.10.1 | E-maily e-shopu (Eshop-rychle): značka `#ORDER_ID#` v kódu pro e-mail (znak `#` se už nemaže, `n` je v adrese poslední), návod v nápovědě | hotovo |
 
 ## Struktura
 ```
@@ -174,7 +175,7 @@ Galerie v této aplikaci obrázky nezmenšuje (`img_auto = 0`), banner má přes
 
 ## Reklama v e-mailu (0.10)
 - **Kód** (zóna → Kód pro vložení → E-mail a newsletter, `Kody::kod($zona, 'odkaz', ['znacka' => …, 'sirka' => …])`): značka příjemce z rozesílacího nástroje (Mailchimp `*|UNIQID|*`) se vloží do obou adres místo `NAHODNE`.
-  `Kody::znacka` odstraní uvozovky, `<>&#`, zpětné lomítko a zalomení (nejvýš 100 znaků). Obrázek má `display:block;max-width:100%;height:auto` a `border="0"` kvůli e-mailovým programům.
+  `Kody::znacka` odstraní uvozovky, `<>&`, zpětné lomítko (`#` zůstává kvůli `#ORDER_ID#` v Eshop-rychle, proto je `n` v adrese poslední) a zalomení (nejvýš 100 znaků). Obrázek má `display:block;max-width:100%;height:auto` a `border="0"` kvůli e-mailovým programům.
 - **Responzivní zóna**: e-mail šířku místa nezměří, v kódu je `&sirka=` (volba ze skutečných šířek zóny, výchozí nejširší do 600 px – `Kody::SIRKA_EMAILU`, jinak nejužší) a obrázek bez pevného rozměru. Používá ji obrázek i proklik bez záznamu.
 - **Stejný banner** (`Dorucovani::proOdkaz`): je-li `n` zapamatované a banner s kampaní je pořád mezi kandidáty zóny, vrátí se on (e-mailový program načítá obrázek při každém otevření); jinak nový výběr a přepsání záznamu.
   Každé načtení obrázku je zobrazení (jako u Revive); Gmail obrázky ukládá, Apple Mail je stahuje předem – v nápovědě `help/jak-na/reklama-v-emailu.md` a pod kódem.

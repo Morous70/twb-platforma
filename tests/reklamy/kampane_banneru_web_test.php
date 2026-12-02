@@ -56,7 +56,7 @@ test('kampaň: přidat existující banner, odebrat ho, kampaně v úpravě bann
 
 test('seznam bannerů: kampaně a tlačítko s okem; náhled jen přihlášenému a izolovaný', function () use ($b, $s, $app, $html, $obr, $m) {
     $r = $b->jdi('index.php?p=bannery');
-    eq(2, substr_count($r['body'], 'data-nahled='));
+    eq(4, substr_count($r['body'], 'data-nahled='), 'oko i miniatura (0.11)');
     ok(str_contains($r['body'], 'data-nahled="ram" data-src="nahled.php?id=' . $html . '" data-w="300" data-h="250" data-nazev="HTML banner"'), 'HTML v rámu');
     ok(str_contains($r['body'], 'data-nahled="obrazek" data-src="media.php?id=' . $m['id'] . '" data-w="970" data-h="310"'), 'obrázek přímo');
     ok(str_contains($r['body'], 'aria-label="Náhled banneru Velký obrázek"'));

@@ -28,7 +28,7 @@ if ($roz !== '') $seznam = array_values(array_filter($seznam, fn($b) => $b['widt
   <tr><th></th><th>Banner</th><th>Kampaně</th><th>Druh</th><th>Rozměr</th><th>Stav</th><th><span class="jen-ctecka">Náhled</span></th></tr>
   <?php foreach ($seznam as $b): ?>
   <tr>
-    <td><?php if ($b['type'] === 'image'): ?><img class="miniatura" src="media.php?id=<?= (int)$b['media_id'] ?>" alt=""><?php endif; ?></td>
+    <td><?= Ui::miniatura($b) ?></td>
     <td><a href="<?= Ui::h(Ui::odkaz('banner', ['id' => $b['id']])) ?>"><?= Ui::h($b['name']) ?></a></td>
     <td><?= Ui::kampaneBanneru($b) ?></td>
     <td><?= Ui::h(Bannery::TYPY[$b['type']] ?? $b['type']) ?></td>

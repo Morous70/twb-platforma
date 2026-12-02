@@ -38,6 +38,7 @@ Nenahrazenou značku aplikace pozná, nic si pod ní nezapamatuje a zapíše upo
 ## Co v e-mailu jde
 - Jen **obrázkové bannery a slidy** (JPG, PNG, GIF, i animovaný GIF). HTML a HTML5 bannery v e-mailu nefungují – zóna je pro e-mail přeskočí.
 - **Responzivní zóna**: e-mail neumí změřit místo, proto v kódu zvolíte **nejširší banner** (výchozí je největší rozměr do 600 px). Vybere se nejširší banner, který se do této šířky vejde.
+- **Bannery různé výšky** (např. 600×248 a 600×200): zónu pro e-mail založte jen se šířkou (600) nebo bez rozměru. Kód pak má u obrázku jen šířku a výška se řídí bannerem – Outlook pro Windows by jinak banner na pevnou výšku roztáhl nebo zmáčkl. Pevnou výšku dostane kód jen u zóny, která ji má.
 - Kampaň cílená na stránku nebo na to, odkud návštěvník přišel, se v e-mailu nezobrazí (e-mail žádnou stránku nemá). Cílení na čas, den, zařízení a jazyk funguje.
 
 ## Omezení e-mailových programů

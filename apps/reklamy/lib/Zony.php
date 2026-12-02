@@ -200,6 +200,64 @@ final class Zony
         });
     }
 
+    /** Zóny, kterým je banner přiřazený přímo (ne přes kampaň). @return list<int> */
+    public function primoBanneru(int $banner): array
+    {
+        return array_map('intval', $this->app->db->q('SELECT zone_id FROM zone_banners WHERE banner_id = ? ORDER BY zone_id', [$banner])->fetchAll(\PDO::FETCH_COLUMN));
+    }
+
+    /**
+     * Nastaví zóny, kterým je banner přiřazený přímo (nahradí dosavadní; přiřazení zónám přes kampaň se nemění).
+     * Zóny, do kterých banner rozměrem nesedí, se přeskočí a vrátí, aby je stránka mohla oznámit.
+     * @param list<int|string> $zony
+     * @return list<string> názvy přeskočených zón
+     */
+    public function nastavZonyBanneru(int $banner, array $zony): array
+    {
+        $b = $this->app->bannery()->radek($banner);
+        $zony = array_values(array_unique(array_filter(array_map('intval', $zony), fn($x) => $x > 0)));
+        $ok = $preskocene = [];
+        foreach ($zony as $zid) {
+            $z = $this->radek($zid);
+            if (self::pasuje($z, $b)) $ok[] = $zid;
+            else $preskocene[] = $z['site_name'] . ' / ' . $z['name'] . ' (' . self::rozmer($z) . ')';
+        }
+        $pred = $this->primoBanneru($banner);
+        $db = $this->app->db;
+        $db->transakce(function () use ($db, $banner, $ok) {
+            $db->q('DELETE FROM zone_banners WHERE banner_id = ?' . ($ok ? ' AND zone_id NOT IN (' . implode(',', $ok) . ')' : ''), [$banner]);
+            foreach ($ok as $zid) $db->q('INSERT OR IGNORE INTO zone_banners (zone_id, banner_id) VALUES (?, ?)', [$zid, $banner]);
+        });
+        sort($ok);
+        if ($pred !== $ok) $this->app->log('info', "Banner {$b['name']}: zóny " . ($ok ? implode(', ', array_map(fn($x) => '#' . $x, $ok)) : 'žádné (přímo)'));
+        return $preskocene;
+    }
+
+    /** Zóny, kterým je kampaň přiřazená jako celek. @return list<int> */
+    public function zonyKampane(int $kampan): array
+    {
+        return array_map('intval', $this->app->db->q('SELECT zone_id FROM zone_campaigns WHERE campaign_id = ? ORDER BY zone_id', [$kampan])->fetchAll(\PDO::FETCH_COLUMN));
+    }
+
+    /**
+     * Nastaví zóny, kterým je kampaň přiřazená jako celek (nahradí dosavadní).
+     * @param list<int|string> $zony
+     */
+    public function nastavZonyKampane(int $kampan, array $zony): void
+    {
+        $k = $this->app->kampane()->radek($kampan);
+        $zony = array_values(array_unique(array_filter(array_map('intval', $zony), fn($x) => $x > 0)));
+        foreach ($zony as $zid) $this->radek($zid);
+        sort($zony);
+        $pred = $this->zonyKampane($kampan);
+        $db = $this->app->db;
+        $db->transakce(function () use ($db, $kampan, $zony) {
+            $db->q('DELETE FROM zone_campaigns WHERE campaign_id = ?' . ($zony ? ' AND zone_id NOT IN (' . implode(',', $zony) . ')' : ''), [$kampan]);
+            foreach ($zony as $zid) $db->q('INSERT OR IGNORE INTO zone_campaigns (zone_id, campaign_id) VALUES (?, ?)', [$zid, $kampan]);
+        });
+        if ($pred !== $zony) $this->app->log('info', "Kampaň {$k['name']}: zóny " . ($zony ? implode(', ', array_map(fn($x) => '#' . $x, $zony)) : 'žádné'));
+    }
+
     /**
      * Bannery, které zóna může zobrazit (přímo přiřazené a z přiřazených kampaní, jen vhodného rozměru),
      * bez ohledu na stav a termín – ty řeší doručování.

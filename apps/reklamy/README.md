@@ -20,6 +20,7 @@ Aplikace je složená z modulů platformy (`modules/`), vlastní kód je v `lib/
 | 0.10 | Reklama v e-mailu a newsletteru: kód se značkou příjemce z rozesílacího nástroje, stejný banner při dalším otevření zprávy, šířka banneru u responzivní zóny, e-mailové adresy jen jako otisk, nápověda s omezeními e-mailových programů | hotovo |
 | 0.10.1 | E-maily e-shopu (Eshop-rychle): značka `#ORDER_ID#` v kódu pro e-mail (znak `#` se už nemaže, `n` je v adrese poslední), návod v nápovědě | hotovo |
 | 0.10.2 | E-mail: nenahrazená značka (např. ze zkušebního e-mailu) se nezapamatuje, proklik bez platného `n` vede na banner naposledy zobrazený stejné IP adrese, upozornění v Protokolu, poslední otevřené e-maily na stránce zóny | hotovo |
+| 0.11 | Provázání bannerů, kampaní a zón: zóny v úpravě banneru, zóny banneru a celé kampaně na stránce kampaně, miniatura v řádku otevře náhled (bannery, kampaň, zóna); kód pro e-mail u zóny bez pevné výšky bez atributu `height` (Outlook pro Windows) | hotovo |
 
 ## Struktura
 ```
@@ -186,3 +187,14 @@ Galerie v této aplikaci obrázky nezmenšuje (`img_auto = 0`), banner má přes
 - **Záloha podle IP** (`Dorucovani::klicIp`): obrázek si banner zapamatuje i pod otiskem IP adresy (HMAC s `delivery_secret`, adresa se neukládá) v `view_map`; proklik bez platného `n` vede na něj, jinak náhodný výběr. Nefunguje přes proxy Gmailu a Apple Mailu.
 - Stránka zóny: „Poslední otevřené e-maily“ (10 posledních `n` bez záznamů IP).
 - Schéma se nemění (6). Test `tests/reklamy/email_test.php`.
+
+## Provázání bannerů, kampaní a zón (0.11)
+- Přiřazení se dá nastavit ze všech tří stran a vždy jde o tytéž tabulky: `zone_campaigns` (zóna zobrazuje celou kampaň) a `zone_banners` (zóna zobrazuje banner přímo, ve všech jeho kampaních).
+  - **Zóna**: jako dosud „Co se v zóně zobrazuje“ (`Zony::prirad` nahradí obojí).
+  - **Banner**: v úpravě fieldset Zóny – přímé zóny (`Zony::nastavZonyBanneru`, nahradí dosavadní přímé zóny banneru). Nesedící zóny jsou vypnuté; u nového banneru (rozměr ještě není známý)
+    se při uložení přeskočí a stránka je oznámí. U zóny je poznámka „přes kampaň …“, když ji banner dostane přes celou kampaň.
+  - **Kampaň**: u každého banneru rozbalovací „Zóny banneru“ (jen zóny jeho rozměru, akce `banner-zony`, jen pro banner této kampaně) a pod bannery seznam zón celé kampaně (`Zony::nastavZonyKampane`, akce `zony`) s počtem bannerů kampaně, které zóna vezme.
+  - Změny zapisuje protokol („Banner …: zóny #1, #3“, „Kampaň …: zóny …“). Schéma se nemění (6).
+- **Náhled v řádku**: `Ui::miniatura` – miniatura (obrázek, slide, obrázek z adresy; u HTML a HTML5 ikona oka) je tlačítko se stejnými `data-nahled` jako oko (`Ui::nahledTlacitko`), takže otevře modální okno. Seznam bannerů, bannery kampaně a „Bannery v zóně“ (tam nově i oko).
+- **E-mail bez výšky**: `<img>` v kódu pro e-mail má `height` jen u zóny s pevnou výškou. Zóna bez rozměru dostane jen `width` nejširšího banneru, zóna jen se šířkou jen `width` – Outlook pro Windows bere `height` doslova a bannery různé výšky (600×248, 600×200) by roztáhl. Rám (iframe) dál potřebuje oba rozměry.
+- Test `tests/reklamy/provazani_test.php`.

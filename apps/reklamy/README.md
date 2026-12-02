@@ -17,6 +17,7 @@ Aplikace je složená z modulů platformy (`modules/`), vlastní kód je v `lib/
 | 0.8 | Banner ve více kampaních (vazba M:N, doručování, limity a statistiky po kampaních), náhled banneru v modálním okně (oko v seznamu), externí data (vzdálené zdroje JSON/CSV z modulu data) | hotovo |
 | 0.9 | Reklamy podle zařízení: responzivní zóna se seznamem rozměrů (výběr podle šířky místa na stránce, nic se nezmenšuje), banner jen pro některá zařízení, zařízení podle šířky okna (záloha User-Agent), statistiky po zařízeních, obrázek 2× (srcset) | hotovo |
 | 0.9.1 | Prázdný rozměr responzivní zóny (`728x0` = od 728 px do dalšího širšího rozměru nic) | hotovo |
+| 0.10 | Reklama v e-mailu a newsletteru: kód se značkou příjemce z rozesílacího nástroje, stejný banner při dalším otevření zprávy, šířka banneru u responzivní zóny, e-mailové adresy jen jako otisk, nápověda s omezeními e-mailových programů | hotovo |
 
 ## Struktura
 ```
@@ -47,7 +48,7 @@ data/            databáze reklamy.sqlite, galerie (media/), zálohy (backups/),
 | `data.php` | JSON pro jednu (`?zona=`) nebo víc zón (`?zony=1,2`), používá ho skript i servery; CORS i s cookies; volitelně `sirka` / `sirky=300,728` (šířky míst) a `sw` (šířka okna) |
 | `js.php` | klasický JavaScript (`document.write`) |
 | `ram.php` | rám (iframe); HTML banner je přímo obsahem rámu; používá ho i vyskakovací okno |
-| `obr.php` + `klik.php?zona=&n=` | vložení odkazem (e-maily): obrázek a proklik se stejným `n` vedou na stejný banner (tabulka `view_map`, i bez cookies) |
+| `obr.php` + `klik.php?zona=&n=` | vložení odkazem (e-maily): obrázek a proklik se stejným `n` vedou na stejný banner (tabulka `view_map`, i bez cookies); další otevření se stejným `n` dostane stejný banner; `&sirka=` u responzivní zóny |
 | `klik.php?b=&z=&c=&k=` | proklik z vloženého banneru; podpis HMAC trojice banner–zóna–kampaň (starší odkazy bez `c` platí dál), cíl se bere z banneru. `&cil=` jen u HTML bannerů a jen na doménu cíle nebo adresu uvedenou v HTML (ochrana proti otevřenému přesměrování) |
 | `b.php` | obrázek banneru z galerie (`?b=&v=md5`) nebo vykreslený slide (`?b=&v=klíč obsahu`), mezipaměť rok; HTML dokument banneru (`?b=&z=&k=`) |
 | `h5.php/<md5>/<cesta>` | soubory HTML5 balíčku (relativní odkazy uvnitř balíčku fungují beze změny); hlavní soubor dostane `clickTag` – s podpisem `?b=&z=&k=` vede přes počítání prokliků |
@@ -170,3 +171,12 @@ Galerie v této aplikaci obrázky nezmenšuje (`img_auto = 0`), banner má přes
 - **Prázdný rozměr** (0.9.1): položka s výškou 0 (`728x0`). `Zony::prazdnaHranice` vrátí šířku nejširšího prázdného rozměru, který se do místa vejde;
   bannery užší nebo stejně široké se pak nepoužijí (širší do šířky místa ano). Bannery a rozměr rámu berou jen skutečné rozměry (`Zony::rozmeryBanneru`).
   Prázdný rozměr nesmí sdílet šířku s jiným a zóna musí mít aspoň jeden skutečný rozměr.
+
+## Reklama v e-mailu (0.10)
+- **Kód** (zóna → Kód pro vložení → E-mail a newsletter, `Kody::kod($zona, 'odkaz', ['znacka' => …, 'sirka' => …])`): značka příjemce z rozesílacího nástroje (Mailchimp `*|UNIQID|*`) se vloží do obou adres místo `NAHODNE`.
+  `Kody::znacka` odstraní uvozovky, `<>&#`, zpětné lomítko a zalomení (nejvýš 100 znaků). Obrázek má `display:block;max-width:100%;height:auto` a `border="0"` kvůli e-mailovým programům.
+- **Responzivní zóna**: e-mail šířku místa nezměří, v kódu je `&sirka=` (volba ze skutečných šířek zóny, výchozí nejširší do 600 px – `Kody::SIRKA_EMAILU`, jinak nejužší) a obrázek bez pevného rozměru. Používá ji obrázek i proklik bez záznamu.
+- **Stejný banner** (`Dorucovani::proOdkaz`): je-li `n` zapamatované a banner s kampaní je pořád mezi kandidáty zóny, vrátí se on (e-mailový program načítá obrázek při každém otevření); jinak nový výběr a přepsání záznamu.
+  Každé načtení obrázku je zobrazení (jako u Revive); Gmail obrázky ukládá, Apple Mail je stahuje předem – v nápovědě `help/jak-na/reklama-v-emailu.md` a pod kódem.
+- **Hodnota n** (`Vydej::cisloOdkazu`): prázdná a nenahrazené `NAHODNE` = bez zapamatování; delší než 64 znaků nebo s `@` se ukládá jen jako otisk SHA-256 (e-mailová adresa nezůstane v databázi).
+- Schéma se nemění (6). Test `tests/reklamy/email_test.php`.

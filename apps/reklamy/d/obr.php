@@ -2,7 +2,9 @@
 declare(strict_types=1);
 // Vložení odkazem (e-maily, stránky bez JavaScriptu): <a href=".../d/klik.php?zona=ID&n=X"><img src=".../d/obr.php?zona=ID&n=X"></a>.
 // Vybere obrázkový banner, zapamatuje si ho pod n (proklik pak vede na stejný banner) a pošle obrázek.
-use Reklamy\{App, Vydej, Bannery};
+// Další otevření zprávy se stejným n dostane stejný banner, dokud ho zóna může zobrazit; každé načtení obrázku je zobrazení.
+// &sirka=W (responzivní zóna): banner nejvýš W px široký – e-mail šířku místa změřit neumí.
+use Reklamy\{App, Vydej};
 
 /** @var App $app */
 $app = require dirname(__DIR__) . '/lib/bootstrap.php';
@@ -12,10 +14,8 @@ try {
     $z = $v->zona($_GET['zona'] ?? '');
     if ($z) {
         $k = $v->kontext($_GET, (int)$z['id']);
-        $b = $app->dorucovani()->vyber($z, $k, Bannery::OBRAZKOVE, Vydej::sirka($_GET['sirka'] ?? ''));
+        $b = $app->dorucovani()->proOdkaz($z, $k, Vydej::cisloOdkazu($_GET), Vydej::sirka($_GET['sirka'] ?? ''));
         if ($b) {
-            $n = is_string($_GET['n'] ?? null) && $_GET['n'] !== '' ? mb_substr($_GET['n'], 0, 64) : '';
-            if ($n !== '') $app->dorucovani()->zapamatuj($n, (int)$z['id'], (int)$b['id'], $k->ted(), (int)$b['campaign_id']);
             $app->dorucovani()->zobrazeni((int)$b['id'], (int)$z['id'], $k, (int)$b['campaign_id']);
             Vydej::ulozCookies($k);
             if ($b['type'] === 'external') {

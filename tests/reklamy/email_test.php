@@ -36,16 +36,17 @@ test('kód pro e-mail: značka příjemce, rozměr obrázku, šířka u responzi
     eq('NAHODNE', Kody::znacka(''));
     eq('NAHODNE', Kody::znacka(null));
     eq('{{ contact.ID }}', Kody::znacka('{{ contact.ID }}'), 'mezery uvnitř značky zůstanou');
-    eq('xscriptalert(1)/script', Kody::znacka("x\"<script>alert(1)</script>\n&#"), 'uvozovky, <>, &, # a zalomení pryč');
+    eq('xscriptalert(1)/script', Kody::znacka("x\"<script>alert(1)</script>\n&"), 'uvozovky, <>, & a zalomení pryč');
+    eq('kazbo-#ORDER_ID#', Kody::znacka('kazbo-#ORDER_ID#'), 'Eshop-rychle: # zůstává');
     eq(100, mb_strlen(Kody::znacka(str_repeat('ž', 150))));
     // responzivní zóna: e-mail neumí změřit místo → sirka v obou adresách, obrázek bez pevného rozměru
     $r = $app->zony()->radek($app->zony()->uloz(['site_id' => $web, 'name' => 'Resp', 'sizes' => '970x250, 800x0, 728x90, 300x250']));
     eq([970, 728, 300], Kody::sirkyEmailu($r), 'prázdný rozměr se nenabízí');
     eq(300, Kody::vychoziSirkaEmailu($r), 'nejširší do 600 px');
     $kod = $k->kod($r, 'odkaz', ['znacka' => 'X']);
-    ok(substr_count($kod, '&amp;n=X&amp;sirka=300"') === 2 && !str_contains($kod, 'width='), $kod);
-    ok(substr_count($k->kod($r, 'odkaz', ['sirka' => 728]), 'sirka=728"') === 2);
-    ok(substr_count($k->kod($r, 'odkaz', ['sirka' => 500]), 'sirka=300"') === 2, 'neplatná šířka → výchozí');
+    ok(substr_count($kod, '&amp;sirka=300&amp;n=X"') === 2 && !str_contains($kod, 'width='), $kod);
+    ok(substr_count($k->kod($r, 'odkaz', ['sirka' => 728]), 'sirka=728&amp;n=NAHODNE"') === 2);
+    ok(substr_count($k->kod($r, 'odkaz', ['sirka' => 500]), 'sirka=300&amp;n=NAHODNE"') === 2, 'neplatná šířka → výchozí');
     $siroka = $app->zony()->radek($app->zony()->uloz(['site_id' => $web, 'name' => 'Široká', 'sizes' => '970x250, 728x90']));
     eq(728, Kody::vychoziSirkaEmailu($siroka), 'nic do 600 px → nejužší');
     eq(0, Kody::vychoziSirkaEmailu($z));

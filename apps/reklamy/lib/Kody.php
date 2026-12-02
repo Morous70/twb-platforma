@@ -22,12 +22,13 @@ final class Kody
     public function __construct(private App $app) {}
 
     /**
-     * Značka příjemce pro kód do e-mailu (např. *|UNIQID|* v Mailchimpu): bez uvozovek, znaků <>&# a zalomení, nejvýš 100 znaků.
+     * Značka příjemce pro kód do e-mailu (např. *|UNIQID|* v Mailchimpu, #ORDER_ID# v Eshop-rychle): bez uvozovek, znaků <>& a zalomení, nejvýš 100 znaků.
+     * # zůstává kvůli značkám typu #ORDER_ID#; n je proto v adrese poslední (nenahrazená značka useknou jen n, ne další parametry).
      * Prázdná = NAHODNE (nahradit ručně).
      */
     public static function znacka(mixed $v): string
     {
-        $z = is_string($v) ? trim(preg_replace('/["\'<>&#\\\\\x00-\x1f\x7f]+/u', '', $v) ?? '') : '';
+        $z = is_string($v) ? trim(preg_replace('/["\'<>&\\\\\x00-\x1f\x7f]+/u', '', $v) ?? '') : '';
         return $z === '' ? 'NAHODNE' : mb_substr($z, 0, 100);
     }
 
@@ -80,7 +81,7 @@ final class Kody
                 $sirky = self::sirkyEmailu($zona);
                 $sirka = (int)($volby['sirka'] ?? 0);
                 if ($sirky && !in_array($sirka, $sirky, true)) $sirka = self::vychoziSirkaEmailu($zona);
-                $param = "?zona=$id&n=$znacka" . ($sirky ? "&sirka=$sirka" : '');
+                $param = "?zona=$id" . ($sirky ? "&sirka=$sirka" : '') . "&n=$znacka";
                 return '<a href="' . self::h($this->u('klik.php') . $param) . "\" target=\"_blank\" rel=\"sponsored noopener\">"
                     . '<img src="' . self::h($this->u('obr.php') . $param) . '"' . ($zw ? " width=\"$zw\"" : '') . ($zh ? " height=\"$zh\"" : '')
                     . ($zw || $zh || $sirky ? '' : $rozmer) . ' border="0" alt="Reklama" style="display:block;border:0;max-width:100%;height:auto"></a>';

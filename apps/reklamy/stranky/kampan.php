@@ -35,6 +35,13 @@ if ($post) {
             case 'banner-odebrat':
                 $app->bannery()->odeberZKampane($bid, (int)$id);
                 break;
+            case 'banner-zony':     // zóny, kterým je banner přiřazený přímo
+                if (!in_array((int)$id, $app->bannery()->kampane($bid), true)) throw new Chyba('Banner v této kampani není.');
+                if ($pres = $app->zony()->nastavZonyBanneru($bid, (array)($_POST['zony'] ?? []))) $ui->zprava('varovani', 'Banner rozměrem nesedí do zón: ' . implode(', ', $pres) . '.');
+                break;
+            case 'zony':            // zóny, kterým je přiřazená celá kampaň
+                $app->zony()->nastavZonyKampane((int)$id, (array)($_POST['zony'] ?? []));
+                break;
             default:
                 throw new Chyba('Neznámá akce.');
         }
@@ -52,6 +59,11 @@ $cil = ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['akce'] ?? '') === 'ulo
 $zaskrtnuto = fn(string $pole, string|int $h) => in_array((string)$h, array_map('strval', (array)($cil[$pole] ?? [])), true) ? ' checked' : '';
 $bannery = $k ? $app->bannery()->seznam((int)$k['id']) : [];
 $jine = $k ? array_values(array_filter($app->bannery()->seznam(), fn($b) => !in_array((int)$k['id'], array_column($b['kampane'], 'id'), true))) : [];
+$vsechnyZony = $k ? $app->zony()->seznam() : [];
+$zonyKampane = $k ? $app->zony()->zonyKampane((int)$k['id']) : [];
+$primo = [];   // banner => zóny přiřazené přímo
+if ($bannery) foreach ($app->db->q('SELECT zone_id, banner_id FROM zone_banners WHERE banner_id IN (' . implode(',', array_map(fn($b) => (int)$b['id'], $bannery)) . ')')->fetchAll() as $r)
+    $primo[(int)$r['banner_id']][] = (int)$r['zone_id'];
 $smazouSe = $k ? count($kampane->jenVlastniBannery((int)$k['id'])) : 0;
 $stB = $k ? $app->statistiky()->poBannerech(null, null, (int)$k['id']) : [];
 $stK = $k ? $app->statistiky()->souhrn(null, null, (int)$k['id']) : null;
@@ -153,10 +165,27 @@ seznam.cz"]) ?>
   <div class="tabulka-obal"><table>
     <?php foreach ($bannery as $b): ?>
     <tr>
-      <td><?php if ($b['type'] === 'image'): ?><img class="miniatura" src="media.php?id=<?= (int)$b['media_id'] ?>" alt=""><?php endif; ?></td>
+      <td><?= Ui::miniatura($b) ?></td>
       <td><a href="<?= Ui::h(Ui::odkaz('banner', ['id' => $b['id']])) ?>"><?= Ui::h($b['name']) ?></a><br>
         <span class="slabe mala"><?= Ui::h(Bannery::TYPY[$b['type']] ?? $b['type']) ?>, <?= (int)$b['width'] ?>×<?= (int)$b['height'] ?></span>
-        <?php if (count($b['kampane']) > 1): ?><br><span class="mala">Také v: <?= Ui::kampaneBanneru($b, (int)$k['id']) ?></span><?php endif; ?></td>
+        <?php if (count($b['kampane']) > 1): ?><br><span class="mala">Také v: <?= Ui::kampaneBanneru($b, (int)$k['id']) ?></span><?php endif; ?>
+        <?php $bZony = $primo[(int)$b['id']] ?? []; $pasujici = array_values(array_filter($vsechnyZony, fn($vz) => Zony::pasuje($vz, $b))); ?>
+        <details class="zony-banneru mala"><summary>Zóny banneru<?= $bZony ? ' (' . count($bZony) . ')' : '' ?></summary>
+          <?php if (!$pasujici): ?><p class="slabe">Žádná zóna nemá rozměr <?= (int)$b['width'] ?>×<?= (int)$b['height'] ?>.</p><?php else: ?>
+          <form method="post">
+            <?= $ui->csrf() ?>
+            <input type="hidden" name="akce" value="banner-zony"><input type="hidden" name="banner" value="<?= (int)$b['id'] ?>"><input type="hidden" name="zony[]" value="0">
+            <div class="seznam-voleb">
+              <?php foreach ($pasujici as $vz): ?>
+              <label><input type="checkbox" name="zony[]" value="<?= (int)$vz['id'] ?>"<?= in_array((int)$vz['id'], $bZony, true) ? ' checked' : '' ?>>
+                <span><?= Ui::h($vz['site_name'] . ' / ' . $vz['name']) ?><?= in_array((int)$vz['id'], $zonyKampane, true) ? ' <span class="slabe">· celá kampaň</span>' : '' ?></span></label>
+              <?php endforeach; ?>
+            </div>
+            <p class="slabe" style="margin:.3rem 0">Zaškrtnutá zóna zobrazuje banner přímo, ve všech jeho kampaních.</p>
+            <button type="submit" class="maly">Uložit zóny banneru</button>
+          </form>
+          <?php endif; ?>
+        </details></td>
       <td><?= Ui::stav($b['status'], Bannery::STAVY[$b['status']]) ?></td>
       <td class="cisla mala"><?= Ui::cislo($stB[$b['id']]['impressions'] ?? 0) ?> / <?= Ui::cislo($stB[$b['id']]['clicks'] ?? 0) ?><?= !empty($stB[$b['id']]['conversions']) ? ' / ' . Ui::cislo($stB[$b['id']]['conversions']) . ' konv.' : '' ?></td>
       <td><div class="akce">
@@ -171,14 +200,22 @@ seznam.cz"]) ?>
   <?php endif; ?>
 
   <h2>Zóny</h2>
-  <?php
-  $zony = $app->db->q('SELECT z.*, s.name AS site_name FROM zone_campaigns zc JOIN zones z ON z.id = zc.zone_id JOIN sites s ON s.id = z.site_id WHERE zc.campaign_id = ? ORDER BY s.name, z.name', [$k['id']])->fetchAll();
-  if (!$zony): ?>
-    <p class="slabe">Kampaň není přiřazená do žádné zóny jako celek. Přiřazení se nastavuje u zóny (<a href="<?= Ui::h(Ui::odkaz('weby')) ?>">Weby a zóny</a>).</p>
+  <?php if (!$vsechnyZony): ?>
+    <p class="slabe">Zatím žádné zóny (<a href="<?= Ui::h(Ui::odkaz('weby')) ?>">Weby a zóny</a>).</p>
   <?php else: ?>
-    <ul><?php foreach ($zony as $zn): ?>
-      <li><a href="<?= Ui::h(Ui::odkaz('zona', ['id' => $zn['id']])) ?>"><?= Ui::h($zn['site_name'] . ' / ' . $zn['name']) ?></a> <span class="slabe mala">(<?= Ui::h(Zony::rozmer($zn)) ?>)</span></li>
-    <?php endforeach; ?></ul>
+  <form method="post" class="formular">
+    <?= $ui->csrf() ?>
+    <input type="hidden" name="akce" value="zony"><input type="hidden" name="zony[]" value="0">
+    <p class="slabe mala" style="margin:0">Zóny, které zobrazují celou kampaň – i bannery, které do ní přidáte později (každá zóna jen bannery svého rozměru).</p>
+    <div class="seznam-voleb">
+      <?php foreach ($vsechnyZony as $vz): $pocet = count(array_filter($bannery, fn($b) => Zony::pasuje($vz, $b))); ?>
+      <label><input type="checkbox" name="zony[]" value="<?= (int)$vz['id'] ?>"<?= in_array((int)$vz['id'], $zonyKampane, true) ? ' checked' : '' ?>>
+        <a href="<?= Ui::h(Ui::odkaz('zona', ['id' => $vz['id']])) ?>"><?= Ui::h($vz['site_name'] . ' / ' . $vz['name']) ?></a>
+        <span class="slabe mala"><?= Ui::h(Zony::rozmer($vz)) ?> · <?= $pocet ? "bannerů kampaně: {$pocet}" : 'žádný banner kampaně nesedí' ?></span></label>
+      <?php endforeach; ?>
+    </div>
+    <div><button type="submit" class="maly">Uložit zóny kampaně</button></div>
+  </form>
   <?php endif; ?>
 </section>
 <?php endif; ?>

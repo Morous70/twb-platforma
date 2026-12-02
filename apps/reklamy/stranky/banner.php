@@ -14,6 +14,9 @@ if (!$b && !$kampan) throw new Chyba('Nový banner se zakládá v kampani.');
 $zpet = $kampan ? Ui::odkaz('kampan', ['id' => $kampan['id']]) : Ui::odkaz('bannery');
 $vsechnyKampane = $app->kampane()->seznam();
 if ($b) foreach ($b['kampane'] as $bk) if (!in_array($bk['id'], array_map('intval', array_column($vsechnyKampane, 'id')), true)) $vsechnyKampane[] = $app->kampane()->radek($bk['id']);
+$vsechnyZony = $app->zony()->seznam();
+$vybraneZony = $post && isset($_POST['zony']) ? array_map('intval', (array)$_POST['zony']) : ($b ? $app->zony()->primoBanneru((int)$b['id']) : []);
+$preskoceneZony = [];
 $vybraneKampane = $post && isset($_POST['kampane']) ? array_map('intval', (array)$_POST['kampane']) : ($b ? array_column($b['kampane'], 'id') : [(int)$kampan['id']]);
 $typ = $b['type'] ?? (string)($_GET['typ'] ?? 'image');
 if (!isset(Bannery::TYPY[$typ])) throw new Chyba('Neznámý druh banneru.');
@@ -26,7 +29,7 @@ if ($post) {
             $ui->zprava('ok', 'Banner smazán.');
             $ui->presmeruj($zpet);
         }
-    } elseif ($ui->zpracuj(function () use ($bannery, &$id, $kampan, $typ, $vybraneKampane) {
+    } elseif ($ui->zpracuj(function () use ($app, $bannery, &$id, $kampan, $typ, $vybraneKampane, $vybraneZony, &$preskoceneZony) {
         $vybrane = array_values(array_filter($vybraneKampane, fn($x) => $x > 0));
         if (!$vybrane) throw new Chyba('Vyberte aspoň jednu kampaň. Pokud banner už nechcete, smažte ho.');
         $v = ['type' => $typ] + $_POST;
@@ -40,8 +43,10 @@ if ($post) {
             $v['balicek'] = ['tmp' => $f['tmp_name'], 'name' => $f['name']];
         }
         $id = $bannery->uloz($v, $id);
+        if (isset($_POST['zony'])) $preskoceneZony = $app->zony()->nastavZonyBanneru((int)$id, $vybraneZony);
     })) {
         $ui->zprava('ok', 'Banner uložen.');
+        if ($preskoceneZony) $ui->zprava('varovani', 'Banner rozměrem nesedí do zón, proto do nich nebyl přiřazen: ' . implode(', ', $preskoceneZony) . '.');
         $ui->presmeruj(Ui::odkaz('banner', ['id' => $id, 'kampan' => $kampan && (int)$kampan['id'] !== (int)$bannery->radek((int)$id)['campaign_id'] && in_array((int)$kampan['id'], $vybraneKampane, true) ? $kampan['id'] : null]));
     }
 }
@@ -154,6 +159,23 @@ $balicek = $typ === 'html5' && $b ? (json_decode((string)$b['content'], true) ?:
         <?= Ui::h($vk['name']) ?> <?= Ui::stav($vk['status'], Kampane::STAVY[$vk['status']]) ?></label>
       <?php endforeach; ?>
     </div>
+  </fieldset>
+  <fieldset><legend>Zóny</legend>
+    <p class="slabe mala" style="margin-top:0">Zóna, kterou zaškrtnete, zobrazuje banner přímo – ve všech jeho kampaních (termín, limity a cílení dál řídí kampaň).
+      Zóny, kterým je přiřazená celá kampaň banneru, ho zobrazují i bez zaškrtnutí.<?= $b ? '' : ' Zóny, do kterých banner rozměrem nesedí, se při uložení přeskočí.' ?></p>
+    <input type="hidden" name="zony[]" value="0">
+    <?php if (!$vsechnyZony): ?><p class="slabe">Zatím žádné zóny (<a href="<?= Ui::h(Ui::odkaz('weby')) ?>">Weby a zóny</a>).</p><?php else: ?>
+    <?php $presKampan = [];
+    $mojeKampane = $b ? array_column($b['kampane'], 'name', 'id') : ($kampan ? [(int)$kampan['id'] => $kampan['name']] : []);
+    if ($mojeKampane) foreach ($app->db->q('SELECT zone_id, campaign_id FROM zone_campaigns WHERE campaign_id IN (' . implode(',', array_map('intval', array_keys($mojeKampane))) . ')')->fetchAll() as $r)
+        $presKampan[(int)$r['zone_id']][] = $mojeKampane[(int)$r['campaign_id']]; ?>
+    <div class="seznam-voleb">
+      <?php foreach ($vsechnyZony as $vz): $pasuje = !$b || Zony::pasuje($vz, $b); $zaskrt = in_array((int)$vz['id'], $vybraneZony, true); ?>
+      <label class="<?= $pasuje ? '' : 'nepasuje' ?>"><input type="checkbox" name="zony[]" value="<?= (int)$vz['id'] ?>"<?= $zaskrt ? ' checked' : '' ?><?= $pasuje || $zaskrt ? '' : ' disabled' ?>>
+        <?= Ui::h($vz['site_name'] . ' / ' . $vz['name']) ?> <span class="slabe mala"><?= Ui::h(Zony::rozmer($vz)) ?><?= isset($presKampan[(int)$vz['id']]) && $pasuje ? ' · přes kampaň ' . Ui::h(implode(', ', $presKampan[(int)$vz['id']])) : '' ?><?= $pasuje ? '' : ' · nesedí rozměr' ?></span></label>
+      <?php endforeach; ?>
+    </div>
+    <?php endif; ?>
   </fieldset>
   <?= Ui::oblast('Poznámka', 'note', $z['note'], ['rows' => 2]) ?>
   <div class="tlacitka">

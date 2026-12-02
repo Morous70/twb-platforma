@@ -65,14 +65,16 @@ foreach (Bannery::ROZMERY as $r => $n) $rozmery[$r] = str_replace('x', '×', $r)
   <h2>Bannery v zóně (<?= count($efektivni) ?>)</h2>
   <?php if (!$efektivni): ?><div class="prazdne">Zóna zatím nemá co zobrazit<?= $z['fallback'] ? ' – zobrazí se náhradní HTML' : '' ?>.</div><?php else: ?>
   <div class="tabulka-obal"><table>
-    <tr><th>Banner</th><th>Kampaně</th><th>Rozměr</th><th>Zařízení</th><th>Stav</th></tr>
+    <tr><th></th><th>Banner</th><th>Kampaně</th><th>Rozměr</th><th>Zařízení</th><th>Stav</th><th><span class="jen-ctecka">Náhled</span></th></tr>
     <?php foreach ($efektivni as $b): $bz = Bannery::zarizeni($b); ?>
     <tr>
+      <td><?= Ui::miniatura($b) ?></td>
       <td><a href="<?= Ui::h(Ui::odkaz('banner', ['id' => $b['id']])) ?>"><?= Ui::h($b['name']) ?></a></td>
       <td><?= Ui::kampaneBanneru($b) ?></td>
       <td><?= (int)$b['width'] ?>×<?= (int)$b['height'] ?><?= Bannery::maRetinu($b) ? ' <span class="slabe mala" title="Má obrázek pro displeje s vyšší hustotou">2×</span>' : '' ?></td>
       <td><?= $bz ? Ui::h(implode(', ', array_map(fn($x) => Cileni::ZARIZENI[$x], $bz))) : '<span class="slabe">všechna</span>' ?></td>
       <td><?= Ui::stav($b['status'], Bannery::STAVY[$b['status']]) ?></td>
+      <td><?= Ui::nahledTlacitko($b) ?></td>
     </tr>
     <?php endforeach; ?>
   </table></div>

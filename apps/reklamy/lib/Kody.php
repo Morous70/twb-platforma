@@ -82,9 +82,12 @@ final class Kody
                 $sirka = (int)($volby['sirka'] ?? 0);
                 if ($sirky && !in_array($sirka, $sirky, true)) $sirka = self::vychoziSirkaEmailu($zona);
                 $param = "?zona=$id" . ($sirky ? "&sirka=$sirka" : '') . "&n=$znacka";
+                // výška jen u zóny s pevnou výškou: Outlook pro Windows bere atribut height doslova a banner jiné výšky (600×248, 600×200 …) by zdeformoval;
+                // zóna bez pevného rozměru dostane jen šířku nejširšího banneru
+                $iw = $sirky ? 0 : ($zw ?: ($zh ? 0 : $w));
                 return '<a href="' . self::h($this->u('klik.php') . $param) . "\" target=\"_blank\" rel=\"sponsored noopener\">"
-                    . '<img src="' . self::h($this->u('obr.php') . $param) . '"' . ($zw ? " width=\"$zw\"" : '') . ($zh ? " height=\"$zh\"" : '')
-                    . ($zw || $zh || $sirky ? '' : $rozmer) . ' border="0" alt="Reklama" style="display:block;border:0;max-width:100%;height:auto"></a>';
+                    . '<img src="' . self::h($this->u('obr.php') . $param) . '"' . ($iw ? " width=\"$iw\"" : '') . ($zh && !$sirky ? " height=\"$zh\"" : '')
+                    . ' border="0" alt="Reklama" style="display:block;border:0;max-width:100%;height:auto"></a>';
             case 'okno':
                 [$ow, $oh] = $this->app->zony()->rozmerVlozeni($zona, 800, 600);
                 return '<script src="' . self::h($this->u('okno.php') . "?zona=$id" . ($zw ? '' : "&sirka=$ow") . ($zh ? '' : "&vyska=$oh")) . '"></script>';

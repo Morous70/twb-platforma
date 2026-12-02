@@ -62,16 +62,39 @@ final class Ui
      */
     public static function nahledTlacitko(array $b): string
     {
+        $popis = 'Náhled banneru ' . $b['name'];
+        return '<button type="button" class="maly ikona-tlacitko"' . self::nahledData($b) . ' title="' . self::h($popis) . '" aria-label="' . self::h($popis) . '">' . self::ikona('zobrazeni', 16) . '</button>';
+    }
+
+    /** Miniatura banneru v řádku seznamu; kliknutí otevře náhled v modálním okně (jako oko). Bez obrázku (HTML, HTML5) ikona oka. */
+    public static function miniatura(array $b): string
+    {
+        $popis = 'Náhled banneru ' . $b['name'];
+        $obsah = match ($b['type']) {
+            'image' => '<img class="miniatura" src="media.php?id=' . (int)$b['media_id'] . '" alt="">',
+            'slide' => '<img class="miniatura" src="' . self::h(self::nahledZdroj($b)[1]) . '" alt="">',
+            'external' => '<img class="miniatura" src="' . self::h((string)$b['image_url']) . '" alt="" referrerpolicy="no-referrer">',
+            default => '<span class="miniatura miniatura-ikona">' . self::ikona('zobrazeni', 20) . '</span>',
+        };
+        return '<button type="button" class="miniatura-tlacitko"' . self::nahledData($b) . ' title="' . self::h($popis) . '" aria-label="' . self::h($popis) . '">' . $obsah . '</button>';
+    }
+
+    /** Druh náhledu (obrazek / ram) a adresa. @return array{0:string, 1:string} */
+    private static function nahledZdroj(array $b): array
+    {
         $id = (int)$b['id'];
-        [$druh, $src] = match ($b['type']) {
+        return match ($b['type']) {
             'image' => ['obrazek', 'media.php?id=' . (int)$b['media_id']],
             'slide' => ['obrazek', 'media.php?slide=' . $id . '&v=' . (int)$b['updated_at'] . '-' . date('YmdH')],
             'external' => ['obrazek', (string)$b['image_url']],
             default => ['ram', 'nahled.php?id=' . $id],
         };
-        $popis = 'Náhled banneru ' . $b['name'];
-        return '<button type="button" class="maly ikona-tlacitko" data-nahled="' . $druh . '" data-src="' . self::h($src) . '" data-w="' . (int)$b['width'] . '" data-h="' . (int)$b['height']
-            . '" data-nazev="' . self::h($b['name']) . '" title="' . self::h($popis) . '" aria-label="' . self::h($popis) . '">' . self::ikona('zobrazeni', 16) . '</button>';
+    }
+
+    private static function nahledData(array $b): string
+    {
+        [$druh, $src] = self::nahledZdroj($b);
+        return ' data-nahled="' . $druh . '" data-src="' . self::h($src) . '" data-w="' . (int)$b['width'] . '" data-h="' . (int)$b['height'] . '" data-nazev="' . self::h($b['name']) . '"';
     }
 
     /** Odkazy na kampaně banneru (řádek s `kampane` z Bannery::sKampanemi), oddělené čárkou. $bez = kampaň, kterou vynechat. */

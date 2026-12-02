@@ -264,6 +264,28 @@ final class Dorucovani
             ON CONFLICT (n, zone_id) DO UPDATE SET banner_id = excluded.banner_id, campaign_id = excluded.campaign_id, at = excluded.at', [$n, $zona, $banner, $kampan, $cas]);
     }
 
+    /**
+     * Banner pro vložení odkazem (e-mail): pro stejné n stejný banner, dokud ho zóna může zobrazit
+     * (e-mailový program načítá obrázek při každém otevření zprávy a proklik musí vést na banner, který čtenář viděl).
+     * Jinak se vybere nový a zapamatuje se. n prázdné = vždy nový výběr bez zapamatování.
+     * @return ?array<string, mixed>
+     */
+    public function proOdkaz(array $zona, Kontext $k, string $n, int $sirkaMista = 0): ?array
+    {
+        if ($n !== '' && ($zap = $this->zapamatovany($n, (int)$zona['id']))) {
+            foreach ($this->kandidati($zona, $k, Bannery::OBRAZKOVE) as $b) {
+                if ((int)$b['id'] === $zap[0] && (int)$b['campaign_id'] === $zap[1]) {
+                    $b['zarizeni'] = $k->zarizeni();
+                    $k->vynechat[(int)$b['id']] = true;
+                    return $b;
+                }
+            }
+        }
+        $b = $this->vyber($zona, $k, Bannery::OBRAZKOVE, $sirkaMista);
+        if ($b && $n !== '') $this->zapamatuj($n, (int)$zona['id'], (int)$b['id'], $k->ted(), (int)$b['campaign_id']);
+        return $b;
+    }
+
     /** Banner a kampaň zapamatované pod n, nebo null. @return ?array{0:int, 1:int} */
     public function zapamatovany(string $n, int $zona): ?array
     {

@@ -103,12 +103,33 @@ foreach (Bannery::ROZMERY as $r => $n) $rozmery[$r] = str_replace('x', '×', $r)
   <p class="slabe mala">Zóna nemá <?= $chybi ?>. Rám (iframe) a vyskakovací okno potřebují oba rozměry, proto mají v kódu <?= $kw ?>×<?= $kh ?> px
     (chybějící rozměr podle největšího banneru zóny<?= $efektivni ? '' : ', zatím výchozí' ?>). Asynchronní a JavaScriptové vložení se přizpůsobí samo.</p>
   <?php endif; ?>
-  <?php $kody = new Kody($app); $prvni = true;
+  <?php $kody = new Kody($app); $emailUprava = isset($_GET['znacka']) || isset($_GET['sirka']); $prvni = !$emailUprava;
+  $emailVolby = ['znacka' => Kody::znacka($_GET['znacka'] ?? ''), 'sirka' => Vydej::sirka($_GET['sirka'] ?? '') ?: Kody::vychoziSirkaEmailu($z)];
   foreach (Kody::ZPUSOBY as $zp => [$nazev, $popis]): ?>
-  <details class="kod-vlozeni"<?= $prvni ? ' open' : '' ?>>
+  <details class="kod-vlozeni" id="vlozeni-<?= $zp ?>"<?= $prvni || ($zp === 'odkaz' && $emailUprava) ? ' open' : '' ?>>
     <summary><?= Ui::h($nazev) ?></summary>
     <p class="slabe mala"><?= Ui::h($popis) ?></p>
-    <textarea id="kod-<?= $zp ?>" class="kod" readonly rows="<?= in_array($zp, ['php', 'xmlrpc', 'json'], true) ? 12 : 4 ?>"><?= Ui::h($kody->kod($z, $zp)) ?></textarea>
+    <?php if ($zp === 'odkaz'): $sirky = Kody::sirkyEmailu($z); ?>
+    <form method="get" action="#vlozeni-odkaz" class="formular email-volby" style="margin-bottom:.75rem">
+      <input type="hidden" name="p" value="zona"><input type="hidden" name="id" value="<?= (int)$z['id'] ?>">
+      <label class="pole"><span>Značka příjemce z rozesílacího nástroje</span>
+        <input name="znacka" value="<?= Ui::h($emailVolby['znacka'] === 'NAHODNE' ? '' : $emailVolby['znacka']) ?>" maxlength="100" placeholder="např. *|UNIQID|*" list="email-znacky" spellcheck="false">
+        <datalist id="email-znacky"><option value="*|UNIQID|*">Mailchimp – ID příjemce</option></datalist>
+        <small>Nástroj ji v každém e-mailu nahradí jedinečnou hodnotou příjemce (ID kontaktu, ID zprávy). Prázdné = v kódu zůstane NAHODNE k ručnímu nahrazení.</small></label>
+      <?php if ($sirky): ?>
+      <label class="pole"><span>Nejširší banner v e-mailu</span><select name="sirka">
+        <?php foreach ($sirky as $w): ?><option value="<?= $w ?>"<?= $w === $emailVolby['sirka'] ? ' selected' : '' ?>><?= $w ?> px</option><?php endforeach; ?>
+      </select><small>E-mail šířku místa nezměří, běžný e-mail je široký 600 px.</small></label>
+      <?php endif; ?>
+      <div><button type="submit" class="maly">Upravit kód</button></div>
+    </form>
+    <?php endif; ?>
+    <textarea id="kod-<?= $zp ?>" class="kod" readonly rows="<?= in_array($zp, ['php', 'xmlrpc', 'json'], true) ? 12 : 4 ?>"><?= Ui::h($kody->kod($z, $zp, $zp === 'odkaz' ? $emailVolby : [])) ?></textarea>
+    <?php if ($zp === 'odkaz'): ?>
+    <p class="slabe mala">Na co myslet: Outlook a některé webmaily obrázky blokují, dokud je čtenář nepovolí. Gmail načítá obrázky přes svůj server a ukládá si je,
+      Apple Mail je stahuje předem i u nepřečtených zpráv – počty zobrazení z e-mailů jsou proto jen orientační. Další otevření stejné zprávy ukáže stejný banner.
+      <a href="<?= Ui::h(Ui::odkaz('napoveda', ['s' => 'reklama-v-emailu'])) ?>">Víc v nápovědě</a>.</p>
+    <?php endif; ?>
     <div class="tlacitka" style="margin-top:.4rem"><button type="button" class="maly" data-kopirovat="kod-<?= $zp ?>">Kopírovat</button></div>
   </details>
   <?php $prvni = false; endforeach; ?>

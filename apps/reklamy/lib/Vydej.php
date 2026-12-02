@@ -141,6 +141,18 @@ final class Vydej
         return array_slice($out, 0, self::MAX_ZON);
     }
 
+    /**
+     * Hodnota n u vložení odkazem (e-mail): obrázek a proklik se stejným n vedou na stejný banner.
+     * Prázdné nebo nenahrazené NAHODNE = bez zapamatování. Dlouhé hodnoty a e-mailové adresy se ukládají jen jako otisk.
+     * @param array<string, mixed> $get
+     */
+    public static function cisloOdkazu(array $get): string
+    {
+        $n = is_string($get['n'] ?? null) ? trim($get['n']) : '';
+        if ($n === '' || $n === 'NAHODNE') return '';
+        return strlen($n) > 64 || str_contains($n, '@') ? 'h' . substr(hash('sha256', $n), 0, 40) : $n;
+    }
+
     /** Je adresa bezpečná pro přesměrování? */
     public static function http(string $u): bool { return (bool)preg_match('~^https?://[^\s]+$~i', $u); }
 }

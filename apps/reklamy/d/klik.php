@@ -23,7 +23,7 @@ try {
         }
     } elseif ($z = $v->zona($_GET['zona'] ?? '')) {
         $zona = (int)$z['id'];
-        $n = is_string($_GET['n'] ?? null) ? mb_substr($_GET['n'], 0, 64) : '';
+        $n = Vydej::cisloOdkazu($_GET);
         $zap = $n !== '' ? $d->zapamatovany($n, $zona) : null;
         if ($zap !== null) {
             $banner = $app->db->q('SELECT * FROM banners WHERE id = ?', [$zap[0]])->fetch() ?: null;
@@ -31,7 +31,7 @@ try {
         }
         // bez záznamu (obrázek se nenačetl, mezitím uklizeno): banner, který by se zobrazil teď
         if (!$banner) {
-            $banner = $d->vyber($z, $v->kontext($_GET, $zona), Bannery::OBRAZKOVE);
+            $banner = $d->vyber($z, $v->kontext($_GET, $zona), Bannery::OBRAZKOVE, Vydej::sirka($_GET['sirka'] ?? ''));
             $kampan = $banner ? (int)$banner['campaign_id'] : 0;
         }
     }

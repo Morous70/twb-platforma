@@ -9,21 +9,52 @@ final class Kody
         'asyn' => ['Asynchronní JavaScript (doporučeno)', 'Nezdržuje načítání stránky; víc zón na stránce se načte jedním požadavkem a banner se neopakuje.'],
         'js' => ['JavaScript (document.write)', 'Starší způsob – banner se zapíše přímo na místo skriptu. Nepoužívejte na stránkách načítaných asynchronně.'],
         'iframe' => ['Rám (iframe)', 'Reklama je oddělená od stránky. Hodí se, když web nepovoluje cizí skripty.'],
-        'odkaz' => ['Obrázek s odkazem (e-maily, bez JavaScriptu)', 'Jen obrázkové bannery. NAHODNE nahraďte stejnou jedinečnou hodnotou v obou adresách (např. ID e-mailu z rozesílacího nástroje).'],
+        'odkaz' => ['E-mail a newsletter (obrázek s odkazem)', 'Jen obrázkové bannery a slidy (JPG, PNG, GIF), HTML a HTML5 v e-mailu nefungují. Značka příjemce se v obou adresách nahradí stejnou hodnotou – obrázek a kliknutí pak vedou na stejný banner. Funguje i na stránkách bez JavaScriptu.'],
         'okno' => ['Vyskakovací okno (popup)', 'Otevře se při prvním kliknutí na stránce (bez kliknutí ho prohlížeče blokují). kdy=ihned otevře hned, jednou=1 jen jednou za návštěvu.'],
         'php' => ['PHP na serveru (JSON)', 'Banner se načte na straně serveru, funguje i bez JavaScriptu u návštěvníka.'],
         'xmlrpc' => ['XML-RPC (PHP na serveru)', 'Kompatibilní s metodou openads.view z Revive – stávající kód pro Revive stačí přesměrovat na tuto adresu.'],
         'json' => ['JSON API', 'Pro vlastní aplikace: GET vrátí HTML banneru i jednotlivé údaje.'],
     ];
 
+    /** Šířka e-mailu, do které se má banner vejít (výchozí volba pro responzivní zónu). */
+    public const SIRKA_EMAILU = 600;
+
     public function __construct(private App $app) {}
+
+    /**
+     * Značka příjemce pro kód do e-mailu (např. *|UNIQID|* v Mailchimpu): bez uvozovek, znaků <>&# a zalomení, nejvýš 100 znaků.
+     * Prázdná = NAHODNE (nahradit ručně).
+     */
+    public static function znacka(mixed $v): string
+    {
+        $z = is_string($v) ? trim(preg_replace('/["\'<>&#\\\\\x00-\x1f\x7f]+/u', '', $v) ?? '') : '';
+        return $z === '' ? 'NAHODNE' : mb_substr($z, 0, 100);
+    }
+
+    /** Šířky, které jde u responzivní zóny zvolit pro e-mail (skutečné rozměry, od nejširší). @return list<int> */
+    public static function sirkyEmailu(array $zona): array
+    {
+        return array_values(array_unique(array_column(Zony::rozmeryBanneru($zona), 0)));
+    }
+
+    /** Výchozí šířka pro e-mail u responzivní zóny: nejširší rozměr do 600 px, jinak nejužší (0 = obyčejná zóna). */
+    public static function vychoziSirkaEmailu(array $zona): int
+    {
+        $s = self::sirkyEmailu($zona);
+        if (!$s) return 0;
+        foreach ($s as $w) if ($w <= self::SIRKA_EMAILU) return $w;
+        return $s[count($s) - 1];
+    }
 
     private function u(string $soubor): string { return $this->app->url('d/' . $soubor); }
 
     private static function h(string $s): string { return htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 
-    /** Kód pro vložení zóny daným způsobem. */
-    public function kod(array $zona, string $zpusob): string
+    /**
+     * Kód pro vložení zóny daným způsobem.
+     * @param array{znacka?: string, sirka?: int} $volby u e-mailu (odkaz): značka příjemce a u responzivní zóny největší šířka banneru
+     */
+    public function kod(array $zona, string $zpusob, array $volby = []): string
     {
         $id = (int)$zona['id'];
         $zw = ($zona['width'] ?? null) !== null ? (int)$zona['width'] : 0;
@@ -44,9 +75,15 @@ final class Kody
             case 'iframe':
                 return '<iframe src="' . self::h($this->u('ram.php') . "?zona=$id") . "\"$rozmer frameborder=\"0\" scrolling=\"no\" style=\"border:0;overflow:hidden\" title=\"Reklama\" loading=\"lazy\"></iframe>";
             case 'odkaz':
-                return '<a href="' . self::h($this->u('klik.php') . "?zona=$id&n=NAHODNE") . "\" target=\"_blank\" rel=\"sponsored noopener\">"
-                    . '<img src="' . self::h($this->u('obr.php') . "?zona=$id&n=NAHODNE") . '"' . ($zw ? " width=\"$zw\"" : '') . ($zh ? " height=\"$zh\"" : '')
-                    . ($zw || $zh || Zony::jeResponzivni($zona) ? '' : $rozmer) . ' border="0" alt="Reklama"></a>';
+                // e-mail neumí JavaScript ani změřit místo: u responzivní zóny se zvolí největší šířka banneru (sirka), obrázek pak bez pevného rozměru
+                $znacka = self::znacka($volby['znacka'] ?? '');
+                $sirky = self::sirkyEmailu($zona);
+                $sirka = (int)($volby['sirka'] ?? 0);
+                if ($sirky && !in_array($sirka, $sirky, true)) $sirka = self::vychoziSirkaEmailu($zona);
+                $param = "?zona=$id&n=$znacka" . ($sirky ? "&sirka=$sirka" : '');
+                return '<a href="' . self::h($this->u('klik.php') . $param) . "\" target=\"_blank\" rel=\"sponsored noopener\">"
+                    . '<img src="' . self::h($this->u('obr.php') . $param) . '"' . ($zw ? " width=\"$zw\"" : '') . ($zh ? " height=\"$zh\"" : '')
+                    . ($zw || $zh || $sirky ? '' : $rozmer) . ' border="0" alt="Reklama" style="display:block;border:0;max-width:100%;height:auto"></a>';
             case 'okno':
                 [$ow, $oh] = $this->app->zony()->rozmerVlozeni($zona, 800, 600);
                 return '<script src="' . self::h($this->u('okno.php') . "?zona=$id" . ($zw ? '' : "&sirka=$ow") . ($zh ? '' : "&vyska=$oh")) . '"></script>';

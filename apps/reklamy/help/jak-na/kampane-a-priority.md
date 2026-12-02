@@ -22,7 +22,7 @@ Když se zóna zobrazuje, aplikace vybere banner takto:
 | Zobrazení / prokliky za den | platí do půlnoci |
 
 ## Jeden banner ve více kampaních
-Banner založíte v kampani a pak ho můžete přiřadit dalším kampaním: v kampani **Přidat existující banner…**, nebo v úpravě banneru zaškrtnutím kampaní. V úpravě banneru i v kampani (**Zóny banneru**, **Zóny**) nastavíte také zóny, ve kterých se banner nebo celá kampaň zobrazuje ([Weby a zóny](weby-a-zony)). Kliknutím na miniaturu nebo oko v řádku zobrazíte náhled banneru.
+Banner založíte v kampani (tlačítka **+ druh banneru**), nebo na stránce **Bannery** v rámečku **Nový banner** (vyberete kampaň a druh), a pak ho můžete přiřadit dalším kampaním: v kampani **Přidat existující banner…**, nebo v úpravě banneru zaškrtnutím kampaní. V úpravě banneru i v kampani (**Zóny banneru**, **Zóny**) nastavíte také zóny, ve kterých se banner nebo celá kampaň zobrazuje ([Weby a zóny](weby-a-zony)). Kliknutím na miniaturu nebo oko v řádku zobrazíte náhled banneru.
 V každé kampani se banner řídí jejím termínem, druhem, prioritou, limity a cílením; zobrazení, prokliky i konverze se počítají té kampani, ve které se banner zobrazil.
 Zóna s přiřazenou kampaní zobrazí banner jen za tuto kampaň, banner přiřazený zóně přímo běží ve všech svých kampaních. Na jedné stránce se stejný banner neopakuje.
 **Odebrat** banner z kampaně jde, jen když je ještě v jiné kampani – jinak ho smažte.

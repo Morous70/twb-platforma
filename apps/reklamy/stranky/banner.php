@@ -11,7 +11,8 @@ $zKampane = (int)($_GET['kampan'] ?? 0);
 if ($b && !in_array($zKampane, array_column($b['kampane'], 'id'), true)) $zKampane = (int)($b['campaign_id'] ?? 0);
 $kampan = $zKampane > 0 ? $app->kampane()->radek($zKampane) : null;
 if (!$b && !$kampan) throw new Chyba('Nový banner se zakládá v kampani.');
-$zpet = $kampan ? Ui::odkaz('kampan', ['id' => $kampan['id']]) : Ui::odkaz('bannery');
+$zBanneru = ($_GET['odkud'] ?? '') === 'bannery';   // nový banner ze stránky Bannery: zpět tam
+$zpet = $kampan && !$zBanneru ? Ui::odkaz('kampan', ['id' => $kampan['id']]) : Ui::odkaz('bannery');
 $vsechnyKampane = $app->kampane()->seznam();
 if ($b) foreach ($b['kampane'] as $bk) if (!in_array($bk['id'], array_map('intval', array_column($vsechnyKampane, 'id')), true)) $vsechnyKampane[] = $app->kampane()->radek($bk['id']);
 $vsechnyZony = $app->zony()->seznam();
@@ -71,13 +72,13 @@ if ($typ === 'slide' && !$b):
   </div>
   <div class="tlacitka">
     <button type="submit" class="hlavni">Otevřít editor</button>
-    <a href="<?= Ui::h(Ui::odkaz('kampan', ['id' => $kampan['id']])) ?>">Zpět na kampaň</a>
+    <a href="<?= Ui::h($zpet) ?>"><?= $zBanneru ? 'Zpět na bannery' : 'Zpět na kampaň' ?></a>
   </div>
 </form>
 <?php return; endif;
 $balicek = $typ === 'html5' && $b ? (json_decode((string)$b['content'], true) ?: null) : null;
 ?>
-<p class="slabe"><?= $b ? 'Kampaně: ' . Ui::kampaneBanneru($b) : 'Kampaň: <a href="' . Ui::h($zpet) . '">' . Ui::h($kampan['name']) . '</a>' ?> · <?= Ui::h(Bannery::TYPY[$typ]) ?></p>
+<p class="slabe"><?= $b ? 'Kampaně: ' . Ui::kampaneBanneru($b) : 'Kampaň: <a href="' . Ui::h(Ui::odkaz('kampan', ['id' => $kampan['id']])) . '">' . Ui::h($kampan['name']) . '</a>' ?> · <?= Ui::h(Bannery::TYPY[$typ]) ?></p>
 <div class="dva-sloupce">
 <section>
 <form method="post" class="formular karta"<?= $typ === 'html5' ? ' enctype="multipart/form-data"' : '' ?>>
@@ -180,7 +181,7 @@ $balicek = $typ === 'html5' && $b ? (json_decode((string)$b['content'], true) ?:
   <?= Ui::oblast('Poznámka', 'note', $z['note'], ['rows' => 2]) ?>
   <div class="tlacitka">
     <button type="submit" class="hlavni"><?= $b ? 'Uložit' : 'Vytvořit banner' ?></button>
-    <a href="<?= Ui::h($zpet) ?>"><?= $kampan ? 'Zpět na kampaň' : 'Zpět na bannery' ?></a>
+    <a href="<?= Ui::h($zpet) ?>"><?= $kampan && !$zBanneru ? 'Zpět na kampaň' : 'Zpět na bannery' ?></a>
   </div>
 </form>
 <?php if ($b): ?>

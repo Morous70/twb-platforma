@@ -161,3 +161,31 @@ test('stránka zóny: kód pro e-mail se značkou a šířkou, upozornění, ná
     eq(200, $h['code']);
     ok(str_contains($h['body'], 'Reklama v e-mailu a newsletteru') && str_contains($h['body'], '*|UNIQID|*'));
 });
+
+test('nenahrazená značka (0.10.2): nezapamatuje se, proklik podle IP adresy obrázku, upozornění v protokolu', function () use ($b, $app, $zid, $bannery) {
+    foreach (['kazbo-odeslano-', 'kazbo-#ORDER_ID#', 'kazbo-%23ORDER_ID%23', '*|UNIQID|*', '{{contact.id}}', '{$id}'] as $n) ok(Vydej::nenahrazeno($n), $n);
+    foreach (['kazbo-odeslano-12345', 'a1b2c3', '2026001'] as $n) ok(!Vydej::nenahrazeno($n), $n);
+    eq('', Vydej::cisloOdkazu(['n' => 'kazbo-odeslano-']));
+    $b->ua = UA_MAIL;
+    // starý záznam pod nenahrazenou hodnotou (před opravou ho vytvořil náhled v e-shopu) – nesmí určovat všechna kliknutí
+    $jiny = array_keys($bannery)[2];
+    $app->db->q("INSERT INTO view_map (n, zone_id, banner_id, campaign_id, at) VALUES ('kazbo-odeslano-', ?, ?, 0, ?)", [$zid, $jiny, time()]);
+    foreach ([1, 2, 3, 4, 5, 6] as $i) {
+        $b->jdi("d/obr.php?zona=$zid&n=kazbo-odeslano-10$i");
+        $videl = $app->dorucovani()->zapamatovany("kazbo-odeslano-10$i", $zid)[0];
+        // e-shop nahradil značku jen v obrázku: odkaz má „kazbo-odeslano-“ → banner posledního obrázku z této IP adresy
+        eq($bannery[$videl], $b->jdi("d/klik.php?zona=$zid&n=kazbo-odeslano-")['location'], "e-mail $i");
+        eq($bannery[$videl], $b->jdi("d/klik.php?zona=$zid&n=kazbo-odeslano-99$i")['location'], "jiná hodnota v odkazu $i");
+    }
+    eq(0, (int)$app->db->q("SELECT COUNT(*) FROM view_map WHERE n = 'ip'")->fetchColumn());
+    ok((int)$app->db->q("SELECT COUNT(*) FROM view_map WHERE n LIKE 'ip%'")->fetchColumn() >= 1, 'záznam podle IP (otisk)');
+    eq(0, (int)$app->db->q("SELECT COUNT(*) FROM view_map WHERE n LIKE '%127.0.0.1%'")->fetchColumn(), 'IP adresa se neukládá');
+    $log = implode("\n", $app->db->q("SELECT message FROM log WHERE level = 'warn'")->fetchAll(PDO::FETCH_COLUMN));
+    ok(str_contains($log, "zóna #$zid (odkaz): značka v adrese nebyla nahrazena (n=kazbo-odeslano-)"), $log);
+    ok(str_contains($log, 'proklik s n=kazbo-odeslano-991 nemá záznam z obrázku'), $log);
+    // stránka zóny ukáže poslední hodnoty n
+    $b->ua = (new Prohlizec($GLOBALS['s']))->ua;
+    $r = $b->jdi("index.php?p=zona&id=$zid");
+    ok(str_contains($r['body'], 'Poslední otevřené e-maily') && str_contains($r['body'], '<code>kazbo-odeslano-106</code>'));
+    ok(!str_contains($r['body'], '<code>ip'), 'záznamy IP se neukazují');
+});

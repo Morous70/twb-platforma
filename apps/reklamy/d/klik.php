@@ -25,11 +25,17 @@ try {
         $zona = (int)$z['id'];
         $n = Vydej::cisloOdkazu($_GET);
         $zap = $n !== '' ? $d->zapamatovany($n, $zona) : null;
+        $v->kontrolaOdkazu($_GET, $zona, 'odkaz', $n !== '' ? $zap !== null : null);
         if ($zap !== null) {
             $banner = $app->db->q('SELECT * FROM banners WHERE id = ?', [$zap[0]])->fetch() ?: null;
             $kampan = $zap[1] ?: $d->hlavniKampan($zap[0]);
         }
-        // bez záznamu (obrázek se nenačetl, mezitím uklizeno): banner, který by se zobrazil teď
+        // bez záznamu pod n: banner naposledy zobrazený stejné IP adrese v zóně (n v odkazu chybí nebo se liší od obrázku)
+        if (!$banner && ($ip = $d->klicIp($v->kontext($_GET, $zona))) !== '' && ($zapIp = $d->zapamatovany($ip, $zona))) {
+            $banner = $app->db->q('SELECT * FROM banners WHERE id = ?', [$zapIp[0]])->fetch() ?: null;
+            $kampan = $zapIp[1] ?: $d->hlavniKampan($zapIp[0]);
+        }
+        // ani to ne (obrázek se nenačetl, šel přes proxy, mezitím uklizeno): banner, který by se zobrazil teď
         if (!$banner) {
             $banner = $d->vyber($z, $v->kontext($_GET, $zona), Bannery::OBRAZKOVE, Vydej::sirka($_GET['sirka'] ?? ''));
             $kampan = $banner ? (int)$banner['campaign_id'] : 0;

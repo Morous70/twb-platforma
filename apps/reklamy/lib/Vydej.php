@@ -149,8 +149,46 @@ final class Vydej
     public static function cisloOdkazu(array $get): string
     {
         $n = is_string($get['n'] ?? null) ? trim($get['n']) : '';
-        if ($n === '' || $n === 'NAHODNE') return '';
+        if ($n === '' || $n === 'NAHODNE' || self::nenahrazeno($n)) return '';
         return strlen($n) > 64 || str_contains($n, '@') ? 'h' . substr(hash('sha256', $n), 0, 40) : $n;
+    }
+
+    /**
+     * Vypadá hodnota n jako značka, kterou rozesílací nástroj nenahradil? (#ORDER_ID#, %23…, *|UNIQID|*, {{…}}, {$…},
+     * nebo předpona končící pomlčkou – prohlížeč zahodí vše od # dál, takže z „kazbo-#ORDER_ID#“ přijde „kazbo-“.)
+     * Taková hodnota je stejná ve všech e-mailech, proto se nezapamatuje (jinak by všechna kliknutí vedla na jeden banner).
+     */
+    public static function nenahrazeno(string $n): bool
+    {
+        return (bool)preg_match('/#|%23|\*\||\|\*|\{\{|\}\}|\{\$|[-_.:\/]$/', $n);
+    }
+
+    /** Upozornění do protokolu nejvýš jednou za hodinu pro stejný klíč (vložení do e-mailu: nenahrazená značka, proklik bez záznamu). */
+    public function upozorneni(string $klic, string $zprava): void
+    {
+        try {
+            $k = 'delivery_warn_' . substr(md5($klic), 0, 8);
+            $nst = $this->app->nastaveni();
+            if ((int)$nst->dej($k, 0) < time() - 3600) {
+                $nst->uloz($k, (string)time());
+                $this->app->log('warn', $zprava);
+            }
+        } catch (\Throwable) {
+        }
+    }
+
+    /** Zkontroluje n z adresy vložení do e-mailu a nenahrazenou značku nebo proklik bez záznamu zapíše do protokolu. @param array<string, mixed> $get */
+    public function kontrolaOdkazu(array $get, int $zona, string $kde, ?bool $maZaznam = null): void
+    {
+        $n = is_string($get['n'] ?? null) ? mb_substr(trim($get['n']), 0, 100) : '';
+        if ($n === '' || $n === 'NAHODNE') return;
+        if (self::nenahrazeno($n)) {
+            $this->upozorneni("nenahrazeno|$zona|$kde", "E-mail, zóna #$zona ($kde): značka v adrese nebyla nahrazena (n=" . (str_contains($n, '@') ? 'e-mail' : $n)
+                . '). Všechny e-maily mají stejnou hodnotu, proklik proto nepozná, který banner čtenář viděl. Zkontrolujte, že rozesílací nástroj nahrazuje značku v adrese obrázku i odkazu.');
+        } elseif ($maZaznam === false) {
+            $this->upozorneni("bezzaznamu|$zona", "E-mail, zóna #$zona: proklik s n=" . (str_contains($n, '@') ? 'e-mail' : $n)
+                . ' nemá záznam z obrázku – obrázek se s touto hodnotou nenačetl (jiná hodnota v adrese obrázku a odkazu, blokované obrázky, nebo záznam starší 30 dní). Použil se banner naposledy zobrazený stejné IP adrese, jinak náhodný.');
+        }
     }
 
     /** Je adresa bezpečná pro přesměrování? */

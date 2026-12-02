@@ -14,6 +14,7 @@ try {
     $z = $v->zona($_GET['zona'] ?? '');
     if ($z) {
         $k = $v->kontext($_GET, (int)$z['id']);
+        $v->kontrolaOdkazu($_GET, (int)$z['id'], 'obrázek');
         $b = $app->dorucovani()->proOdkaz($z, $k, Vydej::cisloOdkazu($_GET), Vydej::sirka($_GET['sirka'] ?? ''));
         if ($b) {
             $app->dorucovani()->zobrazeni((int)$b['id'], (int)$z['id'], $k, (int)$b['campaign_id']);

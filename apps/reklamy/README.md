@@ -19,6 +19,7 @@ Aplikace je složená z modulů platformy (`modules/`), vlastní kód je v `lib/
 | 0.9.1 | Prázdný rozměr responzivní zóny (`728x0` = od 728 px do dalšího širšího rozměru nic) | hotovo |
 | 0.10 | Reklama v e-mailu a newsletteru: kód se značkou příjemce z rozesílacího nástroje, stejný banner při dalším otevření zprávy, šířka banneru u responzivní zóny, e-mailové adresy jen jako otisk, nápověda s omezeními e-mailových programů | hotovo |
 | 0.10.1 | E-maily e-shopu (Eshop-rychle): značka `#ORDER_ID#` v kódu pro e-mail (znak `#` se už nemaže, `n` je v adrese poslední), návod v nápovědě | hotovo |
+| 0.10.2 | E-mail: nenahrazená značka (např. ze zkušebního e-mailu) se nezapamatuje, proklik bez platného `n` vede na banner naposledy zobrazený stejné IP adrese, upozornění v Protokolu, poslední otevřené e-maily na stránce zóny | hotovo |
 
 ## Struktura
 ```
@@ -180,4 +181,8 @@ Galerie v této aplikaci obrázky nezmenšuje (`img_auto = 0`), banner má přes
 - **Stejný banner** (`Dorucovani::proOdkaz`): je-li `n` zapamatované a banner s kampaní je pořád mezi kandidáty zóny, vrátí se on (e-mailový program načítá obrázek při každém otevření); jinak nový výběr a přepsání záznamu.
   Každé načtení obrázku je zobrazení (jako u Revive); Gmail obrázky ukládá, Apple Mail je stahuje předem – v nápovědě `help/jak-na/reklama-v-emailu.md` a pod kódem.
 - **Hodnota n** (`Vydej::cisloOdkazu`): prázdná a nenahrazené `NAHODNE` = bez zapamatování; delší než 64 znaků nebo s `@` se ukládá jen jako otisk SHA-256 (e-mailová adresa nezůstane v databázi).
+- **Nenahrazená značka** (0.10.2, `Vydej::nenahrazeno`): `#…`, `%23`, `*|`, `{{`, `{$` nebo hodnota končící `-_.:/` (prohlížeč zahodí vše od `#`, z `kazbo-#ORDER_ID#` přijde `kazbo-`)
+  se bere jako prázdné `n` – nezapamatuje se, aby jeden zkušební e-mail neurčil cíl všech kliknutí. `Vydej::kontrolaOdkazu` zapíše do protokolu (nejvýš jednou za hodinu) nenahrazenou značku i proklik bez záznamu.
+- **Záloha podle IP** (`Dorucovani::klicIp`): obrázek si banner zapamatuje i pod otiskem IP adresy (HMAC s `delivery_secret`, adresa se neukládá) v `view_map`; proklik bez platného `n` vede na něj, jinak náhodný výběr. Nefunguje přes proxy Gmailu a Apple Mailu.
+- Stránka zóny: „Poslední otevřené e-maily“ (10 posledních `n` bez záznamů IP).
 - Schéma se nemění (6). Test `tests/reklamy/email_test.php`.

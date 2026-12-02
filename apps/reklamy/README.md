@@ -21,6 +21,7 @@ Aplikace je složená z modulů platformy (`modules/`), vlastní kód je v `lib/
 | 0.10.1 | E-maily e-shopu (Eshop-rychle): značka `#ORDER_ID#` v kódu pro e-mail (znak `#` se už nemaže, `n` je v adrese poslední), návod v nápovědě | hotovo |
 | 0.10.2 | E-mail: nenahrazená značka (např. ze zkušebního e-mailu) se nezapamatuje, proklik bez platného `n` vede na banner naposledy zobrazený stejné IP adrese, upozornění v Protokolu, poslední otevřené e-maily na stránce zóny | hotovo |
 | 0.11 | Provázání bannerů, kampaní a zón: zóny v úpravě banneru, zóny banneru a celé kampaně na stránce kampaně, miniatura v řádku otevře náhled (bannery, kampaň, zóna); kód pro e-mail u zóny bez pevné výšky bez atributu `height` (Outlook pro Windows) | hotovo |
+| 0.11.1 | Nový banner i ze stránky Bannery (výběr kampaně a druhu, zpět na Bannery) | hotovo |
 
 ## Struktura
 ```
@@ -197,4 +198,5 @@ Galerie v této aplikaci obrázky nezmenšuje (`img_auto = 0`), banner má přes
   - Změny zapisuje protokol („Banner …: zóny #1, #3“, „Kampaň …: zóny …“). Schéma se nemění (6).
 - **Náhled v řádku**: `Ui::miniatura` – miniatura (obrázek, slide, obrázek z adresy; u HTML a HTML5 ikona oka) je tlačítko se stejnými `data-nahled` jako oko (`Ui::nahledTlacitko`), takže otevře modální okno. Seznam bannerů, bannery kampaně a „Bannery v zóně“ (tam nově i oko).
 - **E-mail bez výšky**: `<img>` v kódu pro e-mail má `height` jen u zóny s pevnou výškou. Zóna bez rozměru dostane jen `width` nejširšího banneru, zóna jen se šířkou jen `width` – Outlook pro Windows bere `height` doslova a bannery různé výšky (600×248, 600×200) by roztáhl. Rám (iframe) dál potřebuje oba rozměry.
+- **Nový banner ze stránky Bannery** (0.11.1): formulář s kampaní (nearchivované) a druhem vede na `?p=banner&kampan=&typ=&odkud=bannery`; `odkud=bannery` vrací odkaz „Zpět“ na Bannery. Bez kampaně odkaz na založení kampaně.
 - Test `tests/reklamy/provazani_test.php`.

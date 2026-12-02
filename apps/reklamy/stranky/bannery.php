@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 // Všechny bannery (mimo ty, které jsou jen v archivovaných kampaních). Banner může být ve více kampaních. Proměnné: $app, $ui, $post.
-use Reklamy\{Ui, Bannery};
+use Reklamy\{Ui, Bannery, Kampane};
 
 $roz = (string)($_GET['rozmer'] ?? '');
 $seznam = $app->bannery()->seznam();
@@ -10,6 +10,24 @@ foreach ($seznam as $b) $rozmery[$b['width'] . 'x' . $b['height']] = $b['width']
 ksort($rozmery, SORT_NATURAL);
 if ($roz !== '') $seznam = array_values(array_filter($seznam, fn($b) => $b['width'] . 'x' . $b['height'] === $roz));
 ?>
+<?php $kampaneNove = $app->kampane()->seznam(); ?>
+<form method="get" class="formular karta novy-banner">
+  <h2 style="margin:0">Nový banner</h2>
+  <?php if (!$kampaneNove): ?>
+    <p class="slabe" style="margin:0">Banner patří do kampaně – nejdřív <a href="<?= Ui::h(Ui::odkaz('kampan')) ?>">založte kampaň</a>.</p>
+  <?php else: ?>
+  <input type="hidden" name="p" value="banner"><input type="hidden" name="odkud" value="bannery">
+  <div class="radek">
+    <label class="pole" for="f-novy-kampan"><span>Kampaň</span><select id="f-novy-kampan" name="kampan" required>
+      <?php foreach ($kampaneNove as $k): ?><option value="<?= (int)$k['id'] ?>"><?= Ui::h($k['name']) ?><?= $k['status'] !== 'active' ? ' (' . Ui::h(mb_strtolower(Kampane::STAVY[$k['status']])) . ')' : '' ?></option><?php endforeach; ?>
+    </select><small>Další kampaně a zóny zaškrtnete v úpravě banneru.</small></label>
+    <label class="pole" for="f-novy-typ"><span>Druh</span><select id="f-novy-typ" name="typ">
+      <?php foreach (Bannery::TYPY as $t => $n): ?><option value="<?= Ui::h($t) ?>"><?= Ui::h($n) ?></option><?php endforeach; ?>
+    </select></label>
+  </div>
+  <div><button type="submit" class="hlavni">Pokračovat</button></div>
+  <?php endif; ?>
+</form>
 <div class="nastroje">
   <form method="get" class="tlacitka">
     <input type="hidden" name="p" value="bannery">
@@ -19,7 +37,6 @@ if ($roz !== '') $seznam = array_values(array_filter($seznam, fn($b) => $b['widt
     </select>
     <noscript><button type="submit">Filtrovat</button></noscript>
   </form>
-  <span class="slabe mala">Nový banner přidáte v detailu kampaně, do dalších kampaní ho přiřadíte v úpravě banneru.</span>
 </div>
 <?php if (!$seznam): ?>
   <div class="prazdne">Žádné bannery. <a href="<?= Ui::h(Ui::odkaz('kampane')) ?>">Otevřít kampaně</a></div>

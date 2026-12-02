@@ -147,3 +147,30 @@ test('miniatura v řádku otevře náhled (bannery, kampaň, zóna)', function (
         eq(4, substr_count($r['body'], 'data-nahled='), "miniatura i oko u obou bannerů: $u");
     }
 });
+
+test('0.11.1: nový banner ze stránky Bannery (výběr kampaně a druhu, zpět na Bannery)', function () use ($b, $app, $advent, $leto) {
+    $app->kampane()->nastavStav($leto, 'paused');
+    $r = $b->jdi('index.php?p=bannery');
+    ok(str_contains($r['body'], '<h2 style="margin:0">Nový banner</h2>'));
+    ok(str_contains($r['body'], '<input type="hidden" name="p" value="banner"><input type="hidden" name="odkud" value="bannery">'));
+    ok(str_contains($r['body'], '<option value="' . $advent . '">Advent</option>') && str_contains($r['body'], '<option value="' . $leto . '">Léto (pozastavená)</option>'));
+    ok(str_contains($r['body'], '<option value="html5">'), 'všechny druhy');
+    $r = $b->jdi("index.php?p=banner&odkud=bannery&kampan=$advent&typ=html");
+    eq(200, $r['code']);
+    ok(str_contains($r['body'], 'Kampaň: <a href="index.php?p=kampan&amp;id=' . $advent . '">Advent</a>'));
+    ok(str_contains($r['body'], '<a href="index.php?p=bannery">Zpět na bannery</a>'));
+    $r = $b->jdi("index.php?p=banner&odkud=bannery&kampan=$advent&typ=slide");
+    ok(str_contains($r['body'], 'action="slide.php"') && str_contains($r['body'], '<a href="index.php?p=bannery">Zpět na bannery</a>'), 'slide: rozměr plátna');
+    $r = $b->jdi("index.php?p=banner&odkud=bannery&kampan=$advent&typ=html", ['akce' => 'ulozit', 'name' => 'Ze seznamu', 'width' => 300, 'height' => 250, 'html' => '<p>s</p>',
+        'target' => '_blank', 'status' => 'active', 'weight' => 1, 'kampane' => [0, $advent], 'zony' => [0]]);
+    eq(303, $r['code']);
+    $id = (int)$app->db->q("SELECT id FROM banners WHERE name = 'Ze seznamu'")->fetchColumn();
+    eq([$advent], $app->bannery()->kampane($id));
+});
+
+test('0.11.1: bez kampaně formulář nabídne založení kampaně', function () use ($b, $app) {
+    $app->db->q("UPDATE campaigns SET status = 'archived'");
+    $r = $b->jdi('index.php?p=bannery');
+    ok(str_contains($r['body'], 'nejdřív <a href="index.php?p=kampan">založte kampaň</a>'), 'jen archivované kampaně');
+    $app->db->q("UPDATE campaigns SET status = 'active'");
+});

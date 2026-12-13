@@ -79,6 +79,10 @@ if ($typ === 'slide' && !$b):
 $balicek = $typ === 'html5' && $b ? (json_decode((string)$b['content'], true) ?: null) : null;
 ?>
 <p class="slabe"><?= $b ? 'Kampaně: ' . Ui::kampaneBanneru($b) : 'Kampaň: <a href="' . Ui::h(Ui::odkaz('kampan', ['id' => $kampan['id']])) . '">' . Ui::h($kampan['name']) . '</a>' ?> · <?= Ui::h(Bannery::TYPY[$typ]) ?></p>
+<?php if ($b && !empty($b['set_id'])): $bk = $app->db->q('SELECT id, name FROM banner_sets WHERE id = ?', [(int)$b['set_id']])->fetch(); if ($bk): ?>
+<div class="hlaska">Banner je v kolekci <a href="<?= Ui::h(Ui::odkaz('kolekce', ['id' => $bk['id']])) ?>"><?= Ui::h($bk['name']) ?></a>. Cílovou adresu, popis obrázku, stav, váhu, zařízení, poznámku a kampaně
+  je lepší měnit v kolekci – změní se u všech jejích bannerů. Změna jen tady platí pro tento banner, dokud kolekci znovu neuložíte.</div>
+<?php endif; endif; ?>
 <div class="dva-sloupce">
 <section>
 <form method="post" class="formular karta"<?= $typ === 'html5' ? ' enctype="multipart/form-data"' : '' ?>>

@@ -64,6 +64,7 @@ $zonyKampane = $k ? $app->zony()->zonyKampane((int)$k['id']) : [];
 $primo = [];   // banner => zóny přiřazené přímo
 if ($bannery) foreach ($app->db->q('SELECT zone_id, banner_id FROM zone_banners WHERE banner_id IN (' . implode(',', array_map(fn($b) => (int)$b['id'], $bannery)) . ')')->fetchAll() as $r)
     $primo[(int)$r['banner_id']][] = (int)$r['zone_id'];
+$kolekceNazvy = $k ? array_column($app->kolekce()->seznam((int)$k['id']), 'name', 'id') : [];
 $smazouSe = $k ? count($kampane->jenVlastniBannery((int)$k['id'])) : 0;
 $stB = $k ? $app->statistiky()->poBannerech(null, null, (int)$k['id']) : [];
 $stK = $k ? $app->statistiky()->souhrn(null, null, (int)$k['id']) : null;
@@ -147,6 +148,7 @@ seznam.cz"]) ?>
     <?php foreach (Bannery::TYPY as $typ => $popis): ?>
       <a class="tlacitko maly" href="<?= Ui::h(Ui::odkaz('banner', ['kampan' => $k['id'], 'typ' => $typ])) ?>">+ <?= Ui::h($popis) ?></a>
     <?php endforeach; ?>
+    <a class="tlacitko maly" href="<?= Ui::h(Ui::odkaz('kolekce', ['kampan' => $k['id']])) ?>" title="Více obrázkových bannerů různých rozměrů se stejnou cílovou adresou a popisem">+ Kolekce bannerů</a>
   </div>
   <?php if ($jine): ?>
   <form method="post" class="tlacitka" style="margin-bottom:.8rem">
@@ -169,6 +171,7 @@ seznam.cz"]) ?>
       <td><a href="<?= Ui::h(Ui::odkaz('banner', ['id' => $b['id']])) ?>"><?= Ui::h($b['name']) ?></a><br>
         <span class="slabe mala"><?= Ui::h(Bannery::TYPY[$b['type']] ?? $b['type']) ?>, <?= (int)$b['width'] ?>×<?= (int)$b['height'] ?></span>
         <?php if (count($b['kampane']) > 1): ?><br><span class="mala">Také v: <?= Ui::kampaneBanneru($b, (int)$k['id']) ?></span><?php endif; ?>
+        <?php if (!empty($b['set_id']) && isset($kolekceNazvy[(int)$b['set_id']])): ?><br><span class="mala">Kolekce: <a href="<?= Ui::h(Ui::odkaz('kolekce', ['id' => $b['set_id'], 'kampan' => $k['id']])) ?>"><?= Ui::h($kolekceNazvy[(int)$b['set_id']]) ?></a></span><?php endif; ?>
         <?php $bZony = $primo[(int)$b['id']] ?? []; $pasujici = array_values(array_filter($vsechnyZony, fn($vz) => Zony::pasuje($vz, $b))); ?>
         <details class="zony-banneru mala"><summary>Zóny banneru<?= $bZony ? ' (' . count($bZony) . ')' : '' ?></summary>
           <?php if (!$pasujici): ?><p class="slabe">Žádná zóna nemá rozměr <?= (int)$b['width'] ?>×<?= (int)$b['height'] ?>.</p><?php else: ?>

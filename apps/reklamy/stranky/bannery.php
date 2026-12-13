@@ -25,9 +25,27 @@ if ($roz !== '') $seznam = array_values(array_filter($seznam, fn($b) => $b['widt
       <?php foreach (Bannery::TYPY as $t => $n): ?><option value="<?= Ui::h($t) ?>"><?= Ui::h($n) ?></option><?php endforeach; ?>
     </select></label>
   </div>
-  <div><button type="submit" class="hlavni">Pokračovat</button></div>
+  <div class="tlacitka"><button type="submit" class="hlavni">Pokračovat</button>
+    <button type="submit" name="p" value="kolekce" title="Více obrázkových bannerů různých rozměrů se stejnou cílovou adresou a popisem">Nová kolekce bannerů</button></div>
   <?php endif; ?>
 </form>
+<?php $kolekce = $app->kolekce()->seznam();
+if ($kolekce): ?>
+<h2>Kolekce bannerů</h2>
+<div class="tabulka-obal"><table>
+  <tr><th>Kolekce</th><th>Kampaně</th><th>Bannerů</th><th>Cílová adresa</th><th>Stav</th></tr>
+  <?php foreach ($kolekce as $kl): ?>
+  <tr>
+    <td><a href="<?= Ui::h(Ui::odkaz('kolekce', ['id' => $kl['id']])) ?>"><?= Ui::h($kl['name']) ?></a></td>
+    <td><?= Ui::kampaneBanneru($kl) ?></td>
+    <td class="cisla"><?= (int)$kl['pocet'] ?></td>
+    <td class="mala"><?= Ui::h((string)$kl['target_url']) ?></td>
+    <td><?= Ui::stav($kl['status'], Bannery::STAVY[$kl['status']] ?? $kl['status']) ?></td>
+  </tr>
+  <?php endforeach; ?>
+</table></div>
+<h2>Bannery</h2>
+<?php endif; ?>
 <div class="nastroje">
   <form method="get" class="tlacitka">
     <input type="hidden" name="p" value="bannery">

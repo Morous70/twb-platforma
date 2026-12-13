@@ -293,3 +293,9 @@ h1 .pomoc:hover { color: #fff; background: var(--hlavni); border-color: var(--hl
 .napoveda-text .sousedni { margin-top: 1rem; }
 .napoveda-text .vysledek { margin: .8rem 0; }
 @media (max-width: 860px) { .napoveda { grid-template-columns: 1fr; } .napoveda-obsah { position: static; max-height: none; } }
+
+/* Kolekce bannerů: řádky nových bannerů */
+.kolekce-polozky td { padding: .3rem .4rem; vertical-align: middle; }
+.kolekce-polozky select, .kolekce-polozky input[type=url] { width: 100%; min-width: 11rem; }
+.kolekce-polozky input[type=number] { width: 5.5rem; }
+.kolekce-nova, .kolekce-pridat { max-width: 64rem; }

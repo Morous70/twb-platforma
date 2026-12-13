@@ -51,9 +51,9 @@ test('převod z 0.8: statistiky zůstanou (neznámé zařízení), nové sloupce
     $app = new App(KOREN . '/apps/reklamy', ['data_dir' => $dir]);
     ok($app->migruj());
     $db = $app->db;
-    eq(6, Schema::verze());
-    eq(6, (new Migrace($db))->verze('reklamy'));
-    eq('6', $app->nastaveni()->dej('schema_version'));
+    ok(Schema::verze() >= 6);
+    eq(Schema::verze(), (new Migrace($db))->verze('reklamy'), 'převod až do nejnovější verze');
+    eq((string)Schema::verze(), $app->nastaveni()->dej('schema_version'));
     eq([[10, 100, 5, ''], [11, 7, 0, '']], array_map(fn($r) => [(int)$r['hour'], (int)$r['impressions'], (int)$r['clicks'], $r['device']],
         $db->q('SELECT * FROM stats ORDER BY hour')->fetchAll()));
     eq('', $db->q('SELECT device FROM clicks')->fetchColumn());

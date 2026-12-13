@@ -119,6 +119,30 @@
     if (n) n.src = o && o.value ? 'media.php?id=' + o.value : '';
   });
 
+  // Kolekce bannerů: obrázek z galerie a běžný rozměr doplní šířku a výšku řádku, „+ Další řádek“ přidá řádek ze šablony
+  document.addEventListener('change', function (e) {
+    var t = e.target, r = t.closest ? t.closest('.kolekce-radek') : null;
+    if (!r) return;
+    var w = r.querySelector('[data-kolekce-w]'), h = r.querySelector('[data-kolekce-h]');
+    if (t.hasAttribute('data-kolekce-obrazek')) {
+      var o = t.options[t.selectedIndex];
+      if (o && o.dataset.w) { w.value = o.dataset.w; h.value = o.dataset.h; }
+    } else if (t.hasAttribute('data-kolekce-rozmer') && t.value) {
+      var x = t.value.split('x');
+      w.value = x[0]; h.value = x[1]; t.value = '';
+    }
+  });
+  document.querySelectorAll('[data-kolekce-pridat]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var form = btn.closest('form'), sablona = form.querySelector('template[data-kolekce-sablona]'), telo = form.querySelector('.kolekce-polozky tbody');
+      var i = telo.querySelectorAll('.kolekce-radek').length;
+      while (form.querySelector('[name="polozky[' + i + '][media_id]"]')) i++;
+      var tmp = document.createElement('tbody');
+      tmp.innerHTML = sablona.innerHTML.replace(/__I__/g, String(i));
+      telo.appendChild(tmp.firstElementChild);
+    });
+  });
+
   // Odhlášení po nečinnosti: po vypršení limitu načíst stránku znovu (zobrazí přihlášení)
   var main = document.querySelector('main[data-necinnost]');
   if (main) {

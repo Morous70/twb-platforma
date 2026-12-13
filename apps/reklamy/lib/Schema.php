@@ -11,7 +11,7 @@ use TWB\Jadro\{Db, ModulMigrace};
  */
 final class Schema implements ModulMigrace
 {
-    public static function verze(): int { return 6; }
+    public static function verze(): int { return 7; }
 
     /** Tabulky, které musí existovat dřív než cokoli jiného (nastavení a protokol). */
     public static function zakladniTabulky(Db $db): void
@@ -152,6 +152,28 @@ final class Schema implements ModulMigrace
         }
         if ($zVerze < 5) self::bannerVeViceKampanich($db);
         if ($zVerze < 6) self::zarizeni($db);
+        if ($zVerze < 7) self::kolekce($db);
+    }
+
+    /**
+     * Verze 7 (0.12): kolekce bannerů – společné údaje (cílová adresa, alt, stav, váha, zařízení, poznámka) pro skupinu obrázkových bannerů.
+     * banners.set_id bez cizího klíče (jako campaign_id); smazání kolekce ho nuluje v Kolekce::smaz. Převod je opakovatelný.
+     */
+    private static function kolekce(Db $db): void
+    {
+        $db->q("CREATE TABLE IF NOT EXISTS banner_sets (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name VARCHAR(200) NOT NULL,
+            target_url TEXT NULL, target VARCHAR(10) NOT NULL DEFAULT '_blank',
+            alt VARCHAR(255) NULL,
+            status VARCHAR(10) NOT NULL DEFAULT 'active',
+            weight INTEGER NOT NULL DEFAULT 1,
+            devices VARCHAR(30) NULL,
+            note TEXT NULL,
+            created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+        )");
+        self::pridejSloupec($db, 'banners', 'set_id', 'INTEGER NULL');
+        $db->q('CREATE INDEX IF NOT EXISTS banners_set ON banners (set_id)');
     }
 
     /**

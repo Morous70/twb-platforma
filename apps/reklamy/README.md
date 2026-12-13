@@ -22,6 +22,7 @@ Aplikace je složená z modulů platformy (`modules/`), vlastní kód je v `lib/
 | 0.10.2 | E-mail: nenahrazená značka (např. ze zkušebního e-mailu) se nezapamatuje, proklik bez platného `n` vede na banner naposledy zobrazený stejné IP adrese, upozornění v Protokolu, poslední otevřené e-maily na stránce zóny | hotovo |
 | 0.11 | Provázání bannerů, kampaní a zón: zóny v úpravě banneru, zóny banneru a celé kampaně na stránce kampaně, miniatura v řádku otevře náhled (bannery, kampaň, zóna); kód pro e-mail u zóny bez pevné výšky bez atributu `height` (Outlook pro Windows) | hotovo |
 | 0.11.1 | Nový banner i ze stránky Bannery (výběr kampaně a druhu, zpět na Bannery) | hotovo |
+| 0.12 | Kolekce bannerů: více obrázkových bannerů (galerie nebo adresa, různé rozměry) se shodnou cílovou adresou, popisem, stavem, váhou, zařízeními a kampaněmi najednou; pozdější hromadná úprava, přidání, vyjmutí (schéma 7) | hotovo |
 
 ## Struktura
 ```
@@ -200,3 +201,13 @@ Galerie v této aplikaci obrázky nezmenšuje (`img_auto = 0`), banner má přes
 - **E-mail bez výšky**: `<img>` v kódu pro e-mail má `height` jen u zóny s pevnou výškou. Zóna bez rozměru dostane jen `width` nejširšího banneru, zóna jen se šířkou jen `width` – Outlook pro Windows bere `height` doslova a bannery různé výšky (600×248, 600×200) by roztáhl. Rám (iframe) dál potřebuje oba rozměry.
 - **Nový banner ze stránky Bannery** (0.11.1): formulář s kampaní (nearchivované) a druhem vede na `?p=banner&kampan=&typ=&odkud=bannery`; `odkud=bannery` vrací odkaz „Zpět“ na Bannery. Bez kampaně odkaz na založení kampaně.
 - Test `tests/reklamy/provazani_test.php`.
+
+## Kolekce bannerů (0.12)
+- **Proč entita**: kolekce je uložená (`banner_sets`, `banners.set_id` bez cizího klíče), aby šlo společné údaje později změnit u všech bannerů najednou (typicky nová cílová adresa nebo pozastavení celé sady). Jen jednorázový hromadný formulář by to neuměl.
+- Společné údaje (`Kolekce::SPOLECNE`): cílová adresa, otevřít, alt, stav, váha, zařízení, poznámka; navíc kampaně (nejsou v `banner_sets`, kampaně kolekce = sjednocení kampaní jejích bannerů). Druhy jen `image` a `external` (`Kolekce::TYPY`).
+- Bannery vznikají přes `Bannery::uloz` (stejné kontroly, rozměr z galerie), v jedné transakci – chyba v řádku nevytvoří nic a hlásí „Řádek N: …“. Název „kolekce šířka×výška“; při přejmenování kolekce se přejmenují jen bannery, které mají ještě tento tvar.
+- `Kolekce::uloz` přepíše společné sloupce a kampaně (`Bannery::nastavKampane`) u všech bannerů; obrázek a rozměr nemění. Banner jde dál upravit jednotlivě – stránka kolekce pak vypíše rozdíly (`Kolekce::rozdily`), úprava banneru ukazuje odkaz na kolekci.
+- Zóny kolekce nepřiřazuje (každý rozměr do jiné zóny) – doporučené jsou zóny celé kampaně.
+- Stránka `?p=kolekce` (`&kampan=` nová z kampaně, `&odkud=bannery`, `&id=` úprava): řádky `polozky[i][media_id|image_url|width|height]`, šablona `<template>` a „+ Další řádek“ v `assets/app.js`. Kampaň: tlačítko „+ Kolekce bannerů“ a „Kolekce: …“ u banneru; Bannery: tlačítko „Nová kolekce bannerů“ a seznam kolekcí.
+- Smazání kolekce: jen kolekce (bannery zůstanou) nebo i s bannery. Kopie banneru zůstává v kolekci. Tabulka `banner_sets` je v zálohách před `banners`.
+- Schéma 7. Test `tests/reklamy/kolekce_test.php`, nápověda `help/jak-na/kolekce-banneru.md`.
